@@ -7,67 +7,125 @@ use App\Models\User;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Str;
+use Laravel\Socialite\Contracts\User as SocialiteUser;
 use Laravel\Socialite\Facades\Socialite;
 
 class AuthController extends Controller
 {
-    /** SSO is optional: a provider without credentials simply does not exist. */
-    private function ensureConfigured(string $provider): void
+    /**
+     * Microsoft sign-in is optional, and it only exists once it is locked to
+     * one tenant. "common" and the other shared endpoints accept any Microsoft
+     * account, so they count as not configured.
+     */
+    public static function microsoftEnabled(): bool
     {
-        abort_unless(filled(config("services.{$provider}.client_id")), 404);
+        $azure = (array) config('services.azure');
+        $tenant = Str::lower(trim((string) ($azure['tenant'] ?? '')));
+
+        return filled($azure['client_id'] ?? null)
+            && filled($azure['client_secret'] ?? null)
+            && $tenant !== ''
+            && !in_array($tenant, ['common', 'organizations', 'consumers'], true);
     }
 
-    public function redirectToGoogle(): JsonResponse
+    /** Lets the sign-in page decide whether to show the Microsoft button. */
+    public function providers(): JsonResponse
     {
-        $this->ensureConfigured('google');
-        $url = Socialite::driver('google')->stateless()->redirect()->getTargetUrl();
+        return response()->json(['microsoft' => self::microsoftEnabled()]);
+    }
+
+    public function redirectToMicrosoft(Request $request): JsonResponse
+    {
+        abort_unless(self::microsoftEnabled(), 404);
+
+        // The browser makes up the state value and checks it again when
+        // Microsoft sends it back, so a sign-in it did not start is ignored.
+        $data = $request->validate([
+            'state' => ['required', 'string', 'regex:/^[A-Za-z0-9_-]{16,128}$/'],
+        ]);
+
+        $url = Socialite::driver('azure')->stateless()
+            ->with(['state' => $data['state']])
+            ->redirect()
+            ->getTargetUrl();
+
         return response()->json(['url' => $url]);
-    }
-
-    public function redirectToMicrosoft(): JsonResponse
-    {
-        $this->ensureConfigured('azure');
-        $url = Socialite::driver('azure')->stateless()->redirect()->getTargetUrl();
-        return response()->json(['url' => $url]);
-    }
-
-    public function handleGoogleCallback(): JsonResponse
-    {
-        $this->ensureConfigured('google');
-        $socialUser = Socialite::driver('google')->stateless()->user();
-        return $this->loginOrRegister('google_id', $socialUser);
     }
 
     public function handleMicrosoftCallback(): JsonResponse
     {
-        $this->ensureConfigured('azure');
-        $socialUser = Socialite::driver('azure')->stateless()->user();
-        return $this->loginOrRegister('microsoft_id', $socialUser);
-    }
+        abort_unless(self::microsoftEnabled(), 404);
 
-    private function loginOrRegister(string $field, $socialUser): JsonResponse
-    {
-        $user = User::firstOrCreate(
-            [$field => $socialUser->getId()],
-            [
-                'name' => $socialUser->getName(),
-                'email' => $socialUser->getEmail(),
-                'avatar' => $socialUser->getAvatar(),
-                'active' => true,
-                'email_verified_at' => now(), // SSO provider already verified the address
-            ]
-        );
+        try {
+            $account = Socialite::driver('azure')->stateless()->user();
+        } catch (\Throwable $e) {
+            // A reused, expired or made-up code: nothing to sign in with.
+            Log::warning('Microsoft sign-in failed', ['error' => $e->getMessage()]);
 
-        if (!$user->active) {
+            return response()->json(['message' => 'Microsoft sign-in could not be completed. Please try again.'], 422);
+        }
+
+        $email = $this->companyEmail($account);
+        if ($email === null) {
+            return response()->json(['message' => 'This Microsoft account is not allowed to sign in here.'], 403);
+        }
+
+        $microsoftId = (string) $account->getId();
+        $user = User::where('microsoft_id', $microsoftId)->first()
+            ?? User::whereRaw('LOWER(email) = ?', [$email])->first();
+
+        if ($user && filled($user->microsoft_id) && $user->microsoft_id !== $microsoftId) {
+            // The address now belongs to a different Microsoft account (for
+            // example it was reissued). An admin has to decide who owns it.
+            return response()->json(['message' => 'This email is linked to another Microsoft account. Please contact IT.'], 403);
+        }
+
+        if ($user && !$user->active) {
             return response()->json(['message' => 'Account is disabled.'], 403);
         }
+
+        $user ??= new User([
+            'name'   => $account->getName() ?: Str::before($email, '@'),
+            'email'  => $email,
+            'active' => true,
+        ]);
+
+        // Microsoft has already proved the address, so the account counts as
+        // verified. Neither field is mass-assignable.
+        $user->forceFill([
+            'microsoft_id'      => $microsoftId,
+            'email_verified_at' => $user->email_verified_at ?? now(),
+        ])->save();
 
         $token = $user->createToken('auth_token')->plainTextToken;
 
         return response()->json([
             'token' => $token,
-            'user' => $user->load('department'),
+            'user'  => $user->load('department'),
         ]);
+    }
+
+    /**
+     * The account's address on one of the company's email domains, or null.
+     * The mailbox address is preferred over the sign-in name; guests of the
+     * tenant have neither on a company domain and are turned away.
+     */
+    private function companyEmail(SocialiteUser $account): ?string
+    {
+        $raw = (array) $account->getRaw();
+        $domains = array_map(fn ($d) => '@' . Str::lower($d), (array) config('app.registration_domains', []));
+
+        foreach ([$raw['mail'] ?? null, $raw['userPrincipalName'] ?? null, $account->getEmail()] as $candidate) {
+            $email = Str::lower(trim((string) $candidate));
+
+            if ($email !== '' && Str::endsWith($email, $domains)) {
+                return $email;
+            }
+        }
+
+        return null;
     }
 
     public function login(Request $request): JsonResponse

@@ -15,7 +15,7 @@ class User extends Authenticatable
     use HasApiTokens, HasFactory, Notifiable;
 
     protected $fillable = [
-        'name', 'email', 'password', 'google_id', 'microsoft_id',
+        'name', 'email', 'password', 'microsoft_id',
         'avatar', 'role', 'department_id', 'locale', 'active',
     ];
 

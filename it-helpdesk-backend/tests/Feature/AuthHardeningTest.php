@@ -145,11 +145,21 @@ class AuthHardeningTest extends TestCase
 
     public function test_sso_endpoints_do_not_exist_when_the_provider_is_not_configured(): void
     {
-        config(['services.google.client_id' => null, 'services.azure.client_id' => null]);
+        config(['services.azure.client_id' => null]);
+
+        $this->getJson('/api/auth/redirect/microsoft')->assertNotFound();
+        $this->getJson('/api/auth/callback/microsoft?code=abc')->assertNotFound();
+    }
+
+    public function test_google_sign_in_does_not_exist_even_with_credentials_set(): void
+    {
+        config(['services.google' => [
+            'client_id'     => 'client-id',
+            'client_secret' => 'client-secret',
+            'redirect'      => 'http://localhost/api/auth/callback/google',
+        ]]);
 
         $this->getJson('/api/auth/redirect/google')->assertNotFound();
         $this->getJson('/api/auth/callback/google?code=abc')->assertNotFound();
-        $this->getJson('/api/auth/redirect/microsoft')->assertNotFound();
-        $this->getJson('/api/auth/callback/microsoft?code=abc')->assertNotFound();
     }
 }

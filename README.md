@@ -109,7 +109,7 @@ php artisan tinker
 
 | Feature | Description |
 |---------|-------------|
-| **Email + OAuth Login** | Email/password login + Google Workspace & Microsoft 365 SSO |
+| **Email + OAuth Login** | Email/password login + optional Microsoft 365 SSO |
 | **Forgot Password** | Email-based reset link flow (like Google's), token expires in 60 min |
 | **Self-Registration** | Email/password sign-up with email-verification code, scoped to a department |
 | **Bilingual** | EN / 中文 toggle per user, persisted to DB |
@@ -132,7 +132,7 @@ php artisan tinker
 | Backend | Laravel 12 · PHP 8.2+ · Sanctum · Socialite |
 | Frontend | Vue 3 · Vite · TypeScript · Tailwind CSS · Pinia · vue-i18n |
 | Database | PostgreSQL 14+ (SQLite for local dev) |
-| Auth | Email/Password · Google OAuth 2.0 · Microsoft Azure AD |
+| Auth | Email/Password · Microsoft Azure AD (optional) |
 | Mail | SMTP (Office 365 / Gmail / any provider) |
 
 ---
@@ -235,7 +235,7 @@ IT-TicketSystem/
 │ name             │ varchar                                       │
 │ email            │ varchar UNIQUE                                │
 │ password         │ varchar nullable (null for OAuth-only users)  │
-│ google_id        │ varchar nullable                              │
+│ google_id        │ varchar nullable (unused)                     │
 │ microsoft_id     │ varchar nullable                              │
 │ avatar           │ varchar nullable                              │
 │ role             │ enum: admin | it_staff | user                 │
@@ -444,9 +444,8 @@ GET  /api/auth/register/departments   Departments list for the sign-up form
 POST /api/auth/login                  Email + password login
 POST /api/auth/forgot-password        Send password reset link
 POST /api/auth/reset-password         Reset password with token
-GET  /api/auth/redirect/google        Get Google OAuth URL
-GET  /api/auth/redirect/microsoft     Get Microsoft OAuth URL
-GET  /api/auth/callback/google        Exchange OAuth code → token
+GET  /api/auth/providers              Which sign-in methods are switched on
+GET  /api/auth/redirect/microsoft     Get Microsoft OAuth URL (needs ?state=)
 GET  /api/auth/callback/microsoft     Exchange OAuth code → token
 
 GET  /api/auth/me          [auth]     Current user
@@ -648,16 +647,10 @@ MAIL_FROM_NAME="${APP_NAME}"
 
 # Use MAIL_MAILER=log during development (emails go to storage/logs/laravel.log)
 
-# Google OAuth
-GOOGLE_CLIENT_ID=
-GOOGLE_CLIENT_SECRET=
-GOOGLE_REDIRECT_URI="${APP_URL}/api/auth/callback/google"
-
-# Microsoft OAuth
+# Microsoft 365 sign-in (optional; off while these are empty)
 AZURE_CLIENT_ID=
 AZURE_CLIENT_SECRET=
-AZURE_REDIRECT_URI="${APP_URL}/api/auth/callback/microsoft"
-AZURE_TENANT_ID=common
+AZURE_TENANT_ID=            # your own Directory (tenant) ID; "common" is refused
 ```
 
 ### Frontend (`it-helpdesk-frontend/.env`)
@@ -711,20 +704,14 @@ MAIL_MAILER=log   # Emails written to storage/logs/laravel.log
 
 ## OAuth Setup
 
-### Google Workspace
+### Microsoft 365 (optional)
 
-1. [Google Cloud Console](https://console.cloud.google.com) → APIs & Services → Credentials
-2. Create **OAuth 2.0 Client ID** (Web application)
-3. Authorised redirect URI: `https://yourdomain.com/api/auth/callback/google`
-4. Copy Client ID + Secret to `.env`
-
-### Microsoft Azure AD
-
-1. [Azure Portal](https://portal.azure.com) → Azure Active Directory → App registrations
-2. New registration → Redirect URI: `https://yourdomain.com/api/auth/callback/microsoft`
+1. [Azure Portal](https://portal.azure.com) → Microsoft Entra ID → App registrations
+2. New registration (single tenant) → **Web** redirect URI: `https://yourdomain.com/auth/callback`
 3. Certificates & secrets → New client secret
-4. Copy Application (client) ID + Secret to `.env`
-5. `AZURE_TENANT_ID=common` (multi-tenant) or your tenant ID (single org)
+4. Copy the Application (client) ID, the Directory (tenant) ID and the secret to `.env`
+5. `AZURE_TENANT_ID` must be your own tenant ID. `common` is refused, because it would accept any Microsoft account
+6. Only addresses on the `REGISTRATION_DOMAINS` domains can sign in; an existing account with the same email is linked, not duplicated
 
 > **Note:** OAuth login is optional. Users can also log in with email + password.
 
@@ -767,7 +754,7 @@ cd it-helpdesk-backend
 
 composer install --no-dev --optimize-autoloader
 cp .env.example .env
-# Fill in APP_KEY, DB_*, MAIL_*, GOOGLE_*, AZURE_*
+# Fill in APP_KEY, DB_*, MAIL_* (AZURE_* only for Microsoft sign-in)
 php artisan key:generate
 php artisan migrate --force
 php artisan storage:link

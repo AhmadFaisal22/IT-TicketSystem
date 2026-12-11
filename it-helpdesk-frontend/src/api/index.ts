@@ -32,8 +32,8 @@ export default api
 
 export const authApi = {
   login: (email: string, password: string) => api.post('/auth/login', { email, password }),
-  redirectGoogle: () => api.get('/auth/redirect/google'),
-  redirectMicrosoft: () => api.get('/auth/redirect/microsoft'),
+  providers: () => api.get<{ microsoft: boolean }>('/auth/providers'),
+  redirectMicrosoft: (state: string) => api.get<{ url: string }>('/auth/redirect/microsoft', { params: { state } }),
   me: () => api.get('/auth/me'),
   logout: () => api.post('/auth/logout'),
   updateLocale: (locale: string) => api.patch('/auth/locale', { locale }),

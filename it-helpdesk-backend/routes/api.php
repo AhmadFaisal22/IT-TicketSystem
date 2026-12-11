@@ -24,9 +24,8 @@ Route::prefix('auth')->group(function () {
     Route::post('register', [RegisterController::class, 'register'])->middleware('throttle:register');
     Route::post('verify-email', [RegisterController::class, 'verifyEmail'])->middleware('throttle:verify-email');
     Route::get('register/departments', [RegisterController::class, 'departments']);
-    Route::get('redirect/google', [AuthController::class, 'redirectToGoogle'])->middleware('throttle:sso');
+    Route::get('providers', [AuthController::class, 'providers']);
     Route::get('redirect/microsoft', [AuthController::class, 'redirectToMicrosoft'])->middleware('throttle:sso');
-    Route::get('callback/google', [AuthController::class, 'handleGoogleCallback'])->middleware('throttle:sso');
     Route::get('callback/microsoft', [AuthController::class, 'handleMicrosoftCallback'])->middleware('throttle:sso');
 
     Route::middleware('auth:sanctum')->group(function () {

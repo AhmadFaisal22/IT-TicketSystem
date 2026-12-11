@@ -169,6 +169,29 @@
           </button>
         </form>
 
+        <!-- Microsoft sign-in: only shown once the server has it switched on -->
+        <template v-if="microsoftEnabled">
+          <div class="my-5 flex items-center gap-3 text-xs text-gray-400">
+            <span class="h-px flex-1 bg-gray-200"></span>
+            {{ t('auth.orDivider') }}
+            <span class="h-px flex-1 bg-gray-200"></span>
+          </div>
+          <button
+            type="button"
+            :disabled="ssoLoading || loading"
+            @click="loginWithMicrosoft"
+            class="w-full py-2.5 flex items-center justify-center gap-2.5 border border-gray-300 rounded-btn text-sm font-medium text-gray-700 bg-white hover:bg-gray-50 transition disabled:opacity-50 disabled:cursor-not-allowed"
+          >
+            <svg class="w-4 h-4" viewBox="0 0 21 21" aria-hidden="true">
+              <rect x="1" y="1" width="9" height="9" fill="#f25022" />
+              <rect x="11" y="1" width="9" height="9" fill="#7fba00" />
+              <rect x="1" y="11" width="9" height="9" fill="#00a4ef" />
+              <rect x="11" y="11" width="9" height="9" fill="#ffb900" />
+            </svg>
+            {{ t('auth.loginWith', { provider: t('auth.microsoft') }) }}
+          </button>
+        </template>
+
         <!-- Register link -->
         <div class="mt-6 text-center text-sm text-gray-500">
           {{ t('auth.noAccount') }}
@@ -201,11 +224,12 @@
 <script setup lang="ts">
 import AppLogo from '@/components/ui/AppLogo.vue'
 import LoginHeroPanel from '@/components/auth/LoginHeroPanel.vue'
-import { ref, computed, onUnmounted } from 'vue'
+import { ref, computed, onMounted, onUnmounted } from 'vue'
 import { useRouter } from 'vue-router'
 import { useI18n } from 'vue-i18n'
 import { authApi } from '@/api'
 import { consumeRedirect } from '@/utils/postLoginRedirect'
+import { consumeSsoError, newSsoState } from '@/utils/sso'
 import ThemeToggle from '@/components/ui/ThemeToggle.vue'
 import { useAuthStore } from '@/stores/auth'
 
@@ -225,6 +249,8 @@ const failedAttempts = ref(0)
 const isLocked = ref(false)
 const lockCountdown = ref(0)
 const shaking = ref(false)
+const microsoftEnabled = ref(false)
+const ssoLoading = ref(false)
 
 let countdownTimer: ReturnType<typeof setInterval> | null = null
 
@@ -284,6 +310,30 @@ async function loginWithPassword() {
     loading.value = false
   }
 }
+
+async function loginWithMicrosoft() {
+  ssoLoading.value = true
+  try {
+    const { data } = await authApi.redirectMicrosoft(newSsoState())
+    window.location.assign(data.url)
+  } catch {
+    error.value = t('auth.ssoFailed')
+    ssoLoading.value = false
+  }
+}
+
+onMounted(async () => {
+  // Why a Microsoft sign-in that just bounced back here did not go through.
+  const ssoError = consumeSsoError()
+  if (ssoError) error.value = ssoError
+
+  try {
+    const { data } = await authApi.providers()
+    microsoftEnabled.value = data.microsoft === true
+  } catch {
+    microsoftEnabled.value = false
+  }
+})
 
 function setLocale(l: string) {
   locale.value = l

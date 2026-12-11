@@ -27,8 +27,7 @@ copy .env.example .env
 
 # 3. Edit .env:
 #    - Set DB_HOST, DB_DATABASE, DB_USERNAME, DB_PASSWORD
-#    - Set GOOGLE_CLIENT_ID / GOOGLE_CLIENT_SECRET
-#    - Set AZURE_CLIENT_ID / AZURE_CLIENT_SECRET
+#    - Optional Microsoft sign-in: AZURE_CLIENT_ID / AZURE_CLIENT_SECRET / AZURE_TENANT_ID
 #    - Set FRONTEND_URL=http://localhost:5173
 
 # 4. Generate app key
@@ -57,7 +56,7 @@ Backend runs at http://localhost:8000
 
 | Feature | Description |
 |---------|-------------|
-| OAuth Login | Google Workspace & Microsoft 365 SSO |
+| Login | Email + password; optional Microsoft 365 SSO |
 | Bilingual | EN/中文 toggle per user, persisted |
 | Ticket Workflow | Open → In Progress → Pending → Resolved → Closed |
 | SLA Tracking | Per-department + per-priority response/resolution deadlines |
@@ -68,7 +67,7 @@ Backend runs at http://localhost:8000
 
 ## Database Schema
 
-- `users` — id, name, email, google_id, microsoft_id, role, department_id, locale
+- `users` — id, name, email, microsoft_id, role, department_id, locale (`google_id` is a leftover, unused column)
 - `departments` — id, name, name_zh (bilingual)
 - `sla_policies` — id, department_id (nullable=default), priority, response_hours, resolution_hours
 - `tickets` — id, ticket_number (TKT-00001), title, description, status, priority, department_id, sla deadlines
@@ -79,8 +78,10 @@ Backend runs at http://localhost:8000
 ## API Endpoints
 
 ```
-GET  /api/auth/redirect/google       → OAuth redirect URL
-GET  /api/auth/callback/google       → Exchange code for token
+POST /api/auth/login                 → Email + password login
+GET  /api/auth/providers             → Which sign-in methods are switched on
+GET  /api/auth/redirect/microsoft    → Microsoft OAuth redirect URL (needs ?state=)
+GET  /api/auth/callback/microsoft    → Exchange code for token
 GET  /api/auth/me                    → Current user
 POST /api/auth/logout
 
@@ -103,17 +104,17 @@ GET  /api/notifications              → User notifications
 
 ## OAuth Setup
 
-### Google
-1. https://console.cloud.google.com → APIs & Services → Credentials
-2. Create OAuth 2.0 Client ID (Web)
-3. Add redirect URI: `http://localhost:8000/api/auth/callback/google`
-4. Copy Client ID + Secret to `.env`
+Sign-in is by email and password. Microsoft 365 single sign-on is optional
+and stays switched off until the Azure credentials are set.
 
 ### Microsoft Azure
-1. https://portal.azure.com → Azure Active Directory → App registrations
-2. New registration, add redirect URI: `http://localhost:8000/api/auth/callback/microsoft`
-3. Copy Client ID, create Client Secret
-4. Set `AZURE_TENANT_ID=common` (or your tenant ID for single-org)
+1. https://portal.azure.com → Microsoft Entra ID → App registrations
+2. New registration (single tenant), add a **Web** redirect URI: `<FRONTEND_URL>/auth/callback`
+   (e.g. `http://localhost:5173/auth/callback`; in production it must be an https domain)
+3. Copy the Application (client) ID and the Directory (tenant) ID, create a Client Secret
+4. Set `AZURE_TENANT_ID` to that tenant ID. `common` is refused: it would accept any Microsoft account
+5. Only addresses on the `REGISTRATION_DOMAINS` domains (default `segsolar.com`) can sign in;
+   an existing account with the same email is linked, not duplicated
 
 ## Roles
 
