@@ -1,9 +1,14 @@
 <template>
-  <div class="min-h-screen flex items-center justify-center bg-gray-100 p-4">
+  <div class="min-h-screen bg-gray-100 lg:grid lg:grid-cols-[minmax(0,11fr)_minmax(0,9fr)]">
+
+    <!-- Animated brand panel (desktop only) -->
+    <LoginHeroPanel class="hidden lg:block" />
+
+    <div class="min-h-screen flex items-center justify-center p-4 sm:p-8">
     <div class="w-full max-w-sm">
 
-      <!-- Logo -->
-      <div class="flex items-center gap-3 mb-8 justify-center">
+      <!-- Logo (the brand panel carries it on desktop) -->
+      <div class="flex items-center gap-3 mb-8 justify-center lg:hidden">
         <AppLogo class="h-9" />
         <span class="text-sm text-gray-400 font-medium">IT Ticketing System</span>
       </div>
@@ -189,11 +194,13 @@
 
       </div>
     </div>
+    </div>
   </div>
 </template>
 
 <script setup lang="ts">
 import AppLogo from '@/components/ui/AppLogo.vue'
+import LoginHeroPanel from '@/components/auth/LoginHeroPanel.vue'
 import { ref, computed, onUnmounted } from 'vue'
 import { useRouter } from 'vue-router'
 import { useI18n } from 'vue-i18n'
