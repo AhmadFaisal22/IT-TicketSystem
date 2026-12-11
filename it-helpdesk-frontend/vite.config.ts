@@ -16,8 +16,7 @@ export default defineConfig(({ mode }) => {
     server: {
       port: 5173,
       proxy: {
-        '/api': { target: backendUrl, changeOrigin: true },
-        '/storage': { target: backendUrl, changeOrigin: true }
+        '/api': { target: backendUrl, changeOrigin: true }
       }
     },
     build: {
@@ -25,14 +24,19 @@ export default defineConfig(({ mode }) => {
       // taken by the inventory SPA route, and a real /assets directory makes
       // nginx skip the SPA fallback (404 on refresh).
       assetsDir: 'static',
-      chunkSizeWarningLimit: 600,
-      rollupOptions: {
+      chunkSizeWarningLimit: 700,
+      // Keep the big third-party libraries in their own long-cached files.
+      rolldownOptions: {
         output: {
-          manualChunks: {
-            'vue-vendor':   ['vue', 'vue-router', 'pinia', 'vue-i18n'],
-            'ui-vendor':    ['@vueuse/core'],
-            'charts':       ['vue3-apexcharts', 'apexcharts'],
-            'http-vendor':  ['axios'],
+          codeSplitting: {
+            groups: [
+              // The chart library ships a server-rendering copy that it only
+              // loads on demand; leave it out so browsers never download it.
+              { name: 'charts',      test: (id: string) => /node_modules[\/](vue3-)?apexcharts[\/]/.test(id) && !id.includes('apexcharts.ssr.') },
+              { name: 'vue-vendor',  test: /node_modules[\/](vue|vue-router|pinia|vue-i18n|@vue|@intlify)[\/]/ },
+              { name: 'ui-vendor',   test: /node_modules[\/]@vueuse[\/]/ },
+              { name: 'http-vendor', test: /node_modules[\/]axios[\/]/ },
+            ]
           }
         }
       }
