@@ -5,7 +5,6 @@ namespace App\Models;
 use App\Concerns\HasOptimisticLock;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
-use App\Models\TicketApproval;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\MorphMany;
 use Illuminate\Support\Str;
@@ -86,11 +85,6 @@ class Ticket extends Model
     public function attachments(): MorphMany
     {
         return $this->morphMany(Attachment::class, 'attachable');
-    }
-
-    public function approvals(): HasMany
-    {
-        return $this->hasMany(TicketApproval::class)->orderBy('level_order');
     }
 
     public function setSlaDeadlines(): void

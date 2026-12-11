@@ -90,20 +90,18 @@ class SlaBreachNotificationTest extends TestCase
         Notification::assertSentToTimes($this->admin1, SlaBreached::class, 1);
     }
 
-    public function test_does_not_breach_responded_resolved_closed_or_rejected_tickets(): void
+    public function test_does_not_breach_responded_resolved_or_closed_tickets(): void
     {
         Notification::fake();
         $responded = $this->ticket(['sla_response_due_at' => now()->subHour(), 'first_response_at' => now()->subMinutes(30)]);
         $resolved  = $this->ticket(['sla_resolution_due_at' => now()->subHour(), 'status' => 'resolved']);
         $closed    = $this->ticket(['sla_resolution_due_at' => now()->subHour(), 'status' => 'closed']);
-        $rejected  = $this->ticket(['sla_resolution_due_at' => now()->subHour(), 'status' => 'rejected']);
 
         $this->artisan('sla:check-breaches');
 
         $this->assertFalse($responded->fresh()->sla_response_breached);
         $this->assertFalse($resolved->fresh()->sla_resolution_breached);
         $this->assertFalse($closed->fresh()->sla_resolution_breached);
-        $this->assertFalse($rejected->fresh()->sla_resolution_breached);
         Notification::assertNothingSent();
     }
 }

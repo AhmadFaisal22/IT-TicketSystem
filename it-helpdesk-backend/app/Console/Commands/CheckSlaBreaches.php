@@ -33,11 +33,11 @@ class CheckSlaBreaches extends Command
             $this->notifyBreach($ticket, 'response', $admins);
         }
 
-        // Resolution SLA: past due and not finished (resolved/closed/rejected).
+        // Resolution SLA: past due and not finished (resolved/closed).
         $resolutionBreached = Ticket::where('sla_resolution_breached', false)
             ->whereNotNull('sla_resolution_due_at')
             ->where('sla_resolution_due_at', '<', $now)
-            ->whereNotIn('status', ['resolved', 'closed', 'rejected'])
+            ->whereNotIn('status', ['resolved', 'closed'])
             ->with('assignee')
             ->get();
 

@@ -223,7 +223,7 @@ const auth = useAuthStore()
 
 const departments = ref<any[]>([])
 
-const statuses = ['open', 'in_progress', 'pending', 'pending_approval', 'resolved', 'closed', 'rejected']
+const statuses = ['open', 'in_progress', 'pending', 'resolved', 'closed']
 const priorities = ['critical', 'high', 'medium', 'low']
 
 // Filters and page live in the URL query so they survive back-navigation,

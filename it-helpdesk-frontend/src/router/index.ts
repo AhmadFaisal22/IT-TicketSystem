@@ -121,11 +121,6 @@ const router = createRouter({
               component: () => import('@/views/admin/SlaView.vue')
             },
             {
-              path: 'approval-levels',
-              name: 'admin-approval',
-              component: () => import('@/views/admin/ApprovalLevelsView.vue')
-            },
-            {
               path: 'resources',
               name: 'admin-resources',
               component: () => import('@/views/admin/ResourceFilesView.vue')

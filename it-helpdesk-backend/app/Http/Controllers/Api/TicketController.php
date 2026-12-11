@@ -4,15 +4,10 @@ namespace App\Http\Controllers\Api;
 
 use App\Exports\TicketsExport;
 use App\Http\Controllers\Controller;
-use App\Models\ApprovalLevel;
-use App\Models\Attachment;
 use App\Models\Department;
-use App\Models\SlaPolicy;
 use App\Models\Ticket;
-use App\Models\TicketApproval;
 use App\Models\TicketHistory;
 use App\Models\User;
-use App\Notifications\TicketApprovalRequested;
 use App\Notifications\TicketCreated;
 use App\Notifications\TicketReceived;
 use App\Notifications\TicketStatusChanged;
@@ -22,7 +17,6 @@ use Illuminate\Http\Request;
 use Illuminate\Notifications\DatabaseNotification;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\Rule;
 use Maatwebsite\Excel\Facades\Excel;
 
@@ -55,7 +49,7 @@ class TicketController extends Controller
     private function filterRules(): array
     {
         return [
-            'status'        => 'nullable|in:open,in_progress,pending,pending_approval,resolved,closed,rejected',
+            'status'        => 'nullable|in:open,in_progress,pending,resolved,closed',
             'priority'      => 'nullable|in:low,medium,high,critical',
             'category'      => 'nullable|string|max:100',
             'department_id' => 'nullable|integer|exists:departments,id',
@@ -71,11 +65,8 @@ class TicketController extends Controller
     private function applyFilters($query, array $f, User $user): void
     {
         if (!$user->isItStaff()) {
-            // Regular users see their own tickets OR tickets they are an approver for
-            $query->where(function ($q) use ($user) {
-                $q->where('created_by', $user->id)
-                  ->orWhereHas('approvals', fn ($a) => $a->where('approver_id', $user->id));
-            });
+            // Regular users only see their own tickets
+            $query->where('created_by', $user->id);
         }
 
         if (!empty($f['status'])) {
@@ -163,33 +154,8 @@ class TicketController extends Controller
             return $ticket;
         });
 
-        // Check if this department has active approval levels
-        $approvalLevels = ApprovalLevel::where('department_id', $ticket->department_id)
-            ->where('is_active', true)
-            ->orderBy('level_order')
-            ->get();
-
-        if ($approvalLevels->isNotEmpty()) {
-            // Route through approval workflow
-            $ticket->update(['status' => 'pending_approval']);
-
-            foreach ($approvalLevels as $level) {
-                TicketApproval::create([
-                    'ticket_id'         => $ticket->id,
-                    'approval_level_id' => $level->id,
-                    'level_order'       => $level->level_order,
-                    'approver_id'       => $level->approver_id,
-                    'status'            => 'pending',
-                ]);
-            }
-
-            // Notify first-level approver
-            $firstApprover = User::find($approvalLevels->first()->approver_id);
-            $firstApprover?->notify(new TicketApprovalRequested($ticket, $approvalLevels->first()));
-        } else {
-            // No approvals needed — notify only the assigned IT staff member
-            $ticket->assignee?->notify(new TicketCreated($ticket));
-        }
+        // Notify only the assigned IT staff member
+        $ticket->assignee?->notify(new TicketCreated($ticket));
 
         // Confirmation to the requester with their ticket number
         $request->user()->notify(new TicketReceived($ticket));
@@ -214,8 +180,6 @@ class TicketController extends Controller
             },
             'histories.user',
             'attachments',
-            'approvals.approver',
-            'approvals.responder',
         ];
 
         return response()->json($ticket->load($relations));

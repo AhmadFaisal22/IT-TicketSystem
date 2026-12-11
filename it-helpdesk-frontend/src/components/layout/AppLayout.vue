@@ -238,7 +238,6 @@ const adminItems = computed((): NavItem[] => {
   ]
   if (auth.isAdmin) {
     items.unshift({ name: 'admin-users', to: '/admin/users', label: 'nav.users', iconImg: '/Users.png' })
-    items.push({ name: 'admin-approval', to: '/admin/approval-levels', label: 'nav.approval', iconImg: '/Approved.png' })
     items.push({ name: 'admin-resources', to: '/admin/resources', label: 'nav.resources', icon: DocumentArrowDownIcon })
   }
   return items
@@ -273,7 +272,6 @@ const pageTitle = computed(() => {
     'admin-users': t('admin.users.title'),
     'admin-departments': t('admin.departments.title'),
     'admin-sla': t('admin.sla.title'),
-    'admin-approval': t('admin.approval.title'),
     'admin-resources': t('admin.resources.title'),
     'admin-inventory-categories': t('admin.assetOptions.categories'),
     'admin-inventory-locations': t('admin.assetOptions.locations'),

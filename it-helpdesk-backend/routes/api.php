@@ -1,6 +1,5 @@
 <?php
 
-use App\Http\Controllers\Api\ApprovalLevelController;
 use App\Http\Controllers\Api\AssetController;
 use App\Http\Controllers\Api\AssetOptionController;
 use App\Http\Controllers\Api\AttachmentController;
@@ -13,7 +12,6 @@ use App\Http\Controllers\Api\NotificationController;
 use App\Http\Controllers\Api\RegisterController;
 use App\Http\Controllers\Api\ResourceFileController;
 use App\Http\Controllers\Api\SlaController;
-use App\Http\Controllers\Api\TicketApprovalController;
 use App\Http\Controllers\Api\TicketController;
 use App\Http\Controllers\Api\UserController;
 use Illuminate\Support\Facades\Route;
@@ -139,17 +137,4 @@ Route::middleware('auth:sanctum')->group(function () {
         Route::post('sla-policies', [SlaController::class, 'store']);
         Route::delete('sla-policies/{slaPolicy}', [SlaController::class, 'destroy']);
     });
-
-    // Approval Levels — list open to all; manage: admin.
-    Route::get('approval-levels', [ApprovalLevelController::class, 'index']);
-    Route::middleware('role:admin')->group(function () {
-        Route::post('approval-levels', [ApprovalLevelController::class, 'store']);
-        Route::put('approval-levels/{approvalLevel}', [ApprovalLevelController::class, 'update']);
-        Route::delete('approval-levels/{approvalLevel}', [ApprovalLevelController::class, 'destroy']);
-        Route::post('approval-levels/reorder', [ApprovalLevelController::class, 'reorder']);
-    });
-
-    // Ticket Approvals
-    Route::post('tickets/{ticket}/approve', [TicketApprovalController::class, 'approve']);
-    Route::post('tickets/{ticket}/reject', [TicketApprovalController::class, 'reject']);
 });

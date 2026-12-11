@@ -8,11 +8,8 @@ use App\Models\User;
 use App\Notifications\NewComment;
 use App\Notifications\ResetPasswordNotification;
 use App\Notifications\SlaBreached;
-use App\Notifications\TicketApprovalRequested;
-use App\Notifications\TicketApproved;
 use App\Notifications\TicketAssigned;
 use App\Notifications\TicketCreated;
-use App\Notifications\TicketRejected;
 use App\Notifications\TicketStatusChanged;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -30,11 +27,8 @@ class QueuedNotificationTest extends TestCase
             NewComment::class,
             ResetPasswordNotification::class,
             SlaBreached::class,
-            TicketApprovalRequested::class,
-            TicketApproved::class,
             TicketAssigned::class,
             TicketCreated::class,
-            TicketRejected::class,
             TicketStatusChanged::class,
         ];
 

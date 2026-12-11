@@ -113,19 +113,6 @@ export const slaApi = {
   delete: (id: number) => api.delete(`/sla-policies/${id}`)
 }
 
-export const approvalApi = {
-  list: () => api.get('/approval-levels'),
-  create: (data: object) => api.post('/approval-levels', data),
-  update: (id: number, data: object) => api.put(`/approval-levels/${id}`, data),
-  delete: (id: number) => api.delete(`/approval-levels/${id}`),
-  reorder: (levels: { id: number; level_order: number }[]) =>
-    api.post('/approval-levels/reorder', { levels }),
-  approve: (ticketId: number, notes?: string) =>
-    api.post(`/tickets/${ticketId}/approve`, { notes }),
-  reject: (ticketId: number, notes: string) =>
-    api.post(`/tickets/${ticketId}/reject`, { notes }),
-}
-
 export const assetCategoryApi = {
   list: () => api.get('/asset-categories'),
   create: (data: object) => api.post('/asset-categories', data),
