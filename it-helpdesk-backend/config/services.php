@@ -15,4 +15,12 @@ return [
         'tenant'        => env('AZURE_TENANT_ID', 'common'),
     ],
 
+    // Virus scanning of uploads. Leave CLAMAV_HOST empty to turn scanning off;
+    // once it is set, an upload is refused whenever clamd cannot be reached.
+    'clamav' => [
+        'host'    => env('CLAMAV_HOST'),
+        'port'    => (int) env('CLAMAV_PORT', 3310),
+        'timeout' => (int) env('CLAMAV_TIMEOUT', 30),
+    ],
+
 ];

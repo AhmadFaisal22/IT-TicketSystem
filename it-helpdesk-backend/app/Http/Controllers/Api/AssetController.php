@@ -8,6 +8,7 @@ use App\Imports\AssetsImport;
 use App\Models\Asset;
 use App\Models\Attachment;
 use App\Models\User;
+use App\Rules\VirusFree;
 use App\Support\AssetCategories;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
@@ -115,7 +116,7 @@ class AssetController extends Controller
 
     public function import(Request $request): JsonResponse
     {
-        $request->validate(['file' => 'required|file|mimes:xlsx,xls,csv|max:5120']);
+        $request->validate(['file' => ['bail', 'required', 'file', 'mimes:xlsx,xls,csv', 'max:5120', new VirusFree]]);
 
         $import = new AssetsImport();
         Excel::import($import, $request->file('file'));
@@ -333,7 +334,7 @@ class AssetController extends Controller
     {
         $request->validate([
             'attachments'   => 'required|array|max:5',
-            'attachments.*' => 'file|mimes:jpeg,jpg,png,gif,webp,pdf|max:10240',
+            'attachments.*' => ['bail', 'file', 'mimes:jpeg,jpg,png,gif,webp,pdf', 'max:10240', new VirusFree],
         ]);
 
         $created = [];

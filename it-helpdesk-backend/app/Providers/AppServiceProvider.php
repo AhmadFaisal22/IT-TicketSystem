@@ -4,6 +4,9 @@ namespace App\Providers;
 
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Http\Request;
+use App\Services\Scanning\ClamAvScanner;
+use App\Services\Scanning\NullScanner;
+use App\Services\Scanning\Scanner;
 use Illuminate\Mail\Markdown;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\ServiceProvider;
@@ -14,7 +17,16 @@ use SocialiteProviders\Manager\SocialiteWasCalled;
 
 class AppServiceProvider extends ServiceProvider
 {
-    public function register(): void {}
+    public function register(): void
+    {
+        $this->app->bind(Scanner::class, function () {
+            $clamav = config('services.clamav');
+
+            return filled($clamav['host'] ?? null)
+                ? new ClamAvScanner($clamav['host'], (int) ($clamav['port'] ?? 3310), (int) ($clamav['timeout'] ?? 30))
+                : new NullScanner;
+        });
+    }
 
     public function boot(): void
     {

@@ -63,6 +63,28 @@ services:
       postgres:
         condition: service_healthy
 
+  # ── ClamAV (virus scanning of uploads) — optional ─────────
+  # Off by default because clamd keeps its signature database in memory:
+  # allow roughly 1.5–2 GB of RAM for it. To turn scanning on:
+  #   1. in .env (next to this file):   COMPOSE_PROFILES=scan
+  #   2. in .env.docker:                CLAMAV_HOST=clamav
+  #   3. sudo ./deploy.sh
+  # The first start downloads the signatures and takes a few minutes; until
+  # clamd answers, uploads are refused rather than accepted unscanned.
+  clamav:
+    image: clamav/clamav:stable
+    profiles: ["scan"]
+    restart: unless-stopped
+    volumes:
+      - clamav_db:/var/lib/clamav
+    # No published port: only the app containers talk to it, on the internal network.
+    healthcheck:
+      test: ["CMD", "clamdcheck.sh"]
+      interval: 60s
+      timeout: 10s
+      retries: 3
+      start_period: 300s
+
   # ── Nginx + Vue SPA (built inside image) ──────────────────
   nginx:
     build:
@@ -79,3 +101,4 @@ services:
 volumes:
   postgres_data:
   backend_storage:
+  clamav_db:

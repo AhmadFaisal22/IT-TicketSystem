@@ -7,6 +7,7 @@ use App\Models\Comment;
 use App\Models\Ticket;
 use App\Models\TicketHistory;
 use App\Notifications\NewComment;
+use App\Rules\VirusFree;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -35,7 +36,7 @@ class CommentController extends Controller
             'body' => 'required_without:attachments|nullable|string|max:5000',
             'is_internal' => 'boolean',
             'attachments' => 'nullable|array|max:5',
-            'attachments.*' => 'file|mimes:jpeg,jpg,png,gif,webp,pdf,xlsx,xls,doc,docx|max:10240',
+            'attachments.*' => ['bail', 'file', 'mimes:jpeg,jpg,png,gif,webp,pdf,xlsx,xls,doc,docx', 'max:10240', new VirusFree],
         ]);
 
         if (($data['is_internal'] ?? false) && !$request->user()->isItStaff()) {

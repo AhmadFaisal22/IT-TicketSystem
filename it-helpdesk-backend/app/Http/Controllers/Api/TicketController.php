@@ -9,6 +9,7 @@ use App\Models\Ticket;
 use App\Models\TicketHistory;
 use App\Models\User;
 use App\Notifications\TicketCreated;
+use App\Rules\VirusFree;
 use App\Notifications\TicketReceived;
 use App\Notifications\TicketStatusChanged;
 use App\Notifications\TicketAssigned;
@@ -119,7 +120,7 @@ class TicketController extends Controller
             'department_id'  => 'required|exists:departments,id',
             'assigned_to'    => ['required', Rule::exists('users', 'id')->where('active', true)->where('department_id', $itDeptId)],
             'attachments'    => 'nullable|array|max:5',
-            'attachments.*'  => 'file|mimes:jpeg,jpg,png,gif,webp,pdf,xlsx,xls,doc,docx|max:10240',
+            'attachments.*'  => ['bail', 'file', 'mimes:jpeg,jpg,png,gif,webp,pdf,xlsx,xls,doc,docx', 'max:10240', new VirusFree],
         ]);
 
         $ticket = DB::transaction(function () use ($data, $request) {
