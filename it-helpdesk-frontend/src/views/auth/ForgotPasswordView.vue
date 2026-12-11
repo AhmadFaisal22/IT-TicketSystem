@@ -1,15 +1,15 @@
 <template>
-  <div class="min-h-screen flex items-center justify-center bg-gray-50 p-4">
+  <div class="min-h-screen flex items-center justify-center bg-gray-100 p-4">
     <div class="w-full max-w-sm">
 
       <!-- Logo -->
       <div class="flex items-center gap-3 mb-8 justify-center">
-        <img src="/SEG Logo.png" alt="SEG Solar" class="h-10 w-auto object-contain" />
+        <AppLogo class="h-8" />
         <span class="text-sm text-gray-400 font-medium">IT Ticketing System</span>
       </div>
 
       <!-- Card -->
-      <div class="bg-white rounded-2xl shadow-sm border border-gray-100 p-8">
+      <div class="pw-card p-8">
 
         <!-- Success state -->
         <div v-if="sent" class="text-center">
@@ -74,6 +74,7 @@
 </template>
 
 <script setup lang="ts">
+import AppLogo from '@/components/ui/AppLogo.vue'
 import { ref } from 'vue'
 import { authApi } from '@/api'
 

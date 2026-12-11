@@ -4,7 +4,7 @@
 
       <!-- Logo -->
       <div class="flex items-center gap-3 mb-8 justify-center">
-        <img src="/SEG Logo.png" alt="SEG Solar" class="h-10 w-auto object-contain" />
+        <AppLogo class="h-8" />
         <span class="text-sm text-gray-400 font-medium">IT Ticketing System</span>
       </div>
 
@@ -113,6 +113,7 @@
 import { ref, computed, onMounted } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { authApi } from '@/api'
+import AppLogo from '@/components/ui/AppLogo.vue'
 
 const route  = useRoute()
 const router = useRouter()

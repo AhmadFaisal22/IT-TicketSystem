@@ -32,8 +32,8 @@
     <div v-if="searching" class="border border-gray-200 rounded-xl divide-y divide-gray-100 overflow-hidden">
       <button v-for="hit in searchResults" :key="hit.catId + '/' + hit.subId" type="button"
         @click="pickSearchResult(hit)"
-        class="w-full flex items-center gap-2 px-3 py-2.5 text-left text-sm hover:bg-red-50 transition">
-        <span class="text-base leading-none">{{ hit.emoji }}</span>
+        class="w-full flex items-center gap-2 px-3 py-2.5 text-left text-sm hover:bg-gray-50 transition">
+        <CategoryIcon :category="hit.catId" class="w-4 h-4 text-gray-400 shrink-0" />
         <span class="font-medium text-gray-800">{{ hit.subLabel }}</span>
         <span class="ml-auto text-xs text-gray-400 shrink-0">{{ hit.catLabel }}</span>
       </button>
@@ -49,18 +49,17 @@
         :key="cat.id"
         type="button"
         @click="selectCategory(cat.id)"
-        class="relative flex flex-col items-center justify-center p-2 sm:p-3 rounded-xl border-2 transition-all duration-150 text-center min-h-[72px] sm:min-h-[80px] group"
+        class="relative flex flex-col items-center justify-center p-2 sm:p-3 rounded-lg border transition-colors duration-150 text-center min-h-[72px] sm:min-h-[80px] group"
         :class="category === cat.id
-          ? 'border-red-500 bg-red-50 shadow-sm'
-          : 'border-gray-200 bg-white hover:border-red-300 hover:bg-red-50/40'"
+          ? 'border-red-600 bg-red-50'
+          : 'border-gray-200 bg-white hover:border-gray-300 hover:bg-gray-50'"
       >
-        <span class="text-xl sm:text-2xl mb-1 leading-none">{{ cat.emoji }}</span>
+        <CategoryIcon :category="cat.id" class="w-5 h-5 mb-1.5"
+          :class="category === cat.id ? 'text-red-700' : 'text-gray-400 group-hover:text-gray-600'" />
         <span class="text-xs leading-tight font-medium line-clamp-2"
-          :class="category === cat.id ? 'text-red-700' : 'text-gray-600 group-hover:text-red-600'">
+          :class="category === cat.id ? 'text-red-700' : 'text-gray-600 group-hover:text-gray-900'">
           {{ locale === 'zh' ? cat.short_zh : cat.short_en }}
         </span>
-        <span v-if="category === cat.id"
-          class="absolute top-1.5 right-1.5 w-2 h-2 bg-red-500 rounded-full"></span>
       </button>
     </div>
 
@@ -73,12 +72,12 @@
       leave-from-class="max-h-96 opacity-100 translate-y-0 mt-3"
       leave-to-class="max-h-0 opacity-0 -translate-y-1 mt-0">
       <div v-if="selectedCat && !searching" class="bg-gray-50 border border-gray-200 rounded-xl p-3 sm:p-4">
-        <p class="text-xs font-semibold text-gray-500 uppercase tracking-wide mb-2.5">
-          {{ selectedCat.emoji }}&nbsp;
+        <p class="flex items-center flex-wrap gap-x-1.5 text-xs font-semibold text-gray-500 uppercase tracking-wide mb-2.5">
+          <CategoryIcon :category="selectedCat.id" class="w-4 h-4" />
           <span class="normal-case font-medium text-gray-700">
             {{ locale === 'zh' ? selectedCat.zh : selectedCat.en }}
           </span>
-          &nbsp;- {{ t('ticket.selectSubcategory') }}
+          - {{ t('ticket.selectSubcategory') }}
         </p>
         <div class="flex flex-wrap gap-2">
           <button
@@ -88,8 +87,8 @@
             @click="selectSub(sub.id)"
             class="px-3 py-1.5 rounded-lg text-xs font-medium border transition-all duration-100"
             :class="subcategory === sub.id
-              ? 'bg-red-600 border-red-600 text-white shadow-sm'
-              : 'bg-white border-gray-300 text-gray-700 hover:border-red-400 hover:text-red-600'">
+              ? 'bg-red-600 border-red-600 text-white'
+              : 'bg-white border-gray-300 text-gray-700 hover:border-gray-400 hover:text-gray-900'">
             {{ locale === 'zh' ? sub.zh : sub.en }}
           </button>
         </div>
@@ -131,6 +130,7 @@ import { computed, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { CATEGORIES } from '@/constants/categories'
 import { resourceFileApi } from '@/api'
+import CategoryIcon from '@/components/tickets/CategoryIcon.vue'
 
 const props = defineProps<{
   category: string
@@ -153,7 +153,7 @@ const selectedCat = computed(() => CATEGORIES.find(c => c.id === props.category)
 const search = ref('')
 const searching = computed(() => search.value.trim().length > 0)
 
-interface SearchHit { catId: string; subId: string; emoji: string; subLabel: string; catLabel: string }
+interface SearchHit { catId: string; subId: string; subLabel: string; catLabel: string }
 
 const searchResults = computed<SearchHit[]>(() => {
   const tokens = search.value.trim().toLowerCase().split(/\s+/).filter(Boolean)
@@ -166,7 +166,6 @@ const searchResults = computed<SearchHit[]>(() => {
         hits.push({
           catId: cat.id,
           subId: sub.id,
-          emoji: cat.emoji,
           subLabel: locale.value === 'zh' ? sub.zh : sub.en,
           catLabel: locale.value === 'zh' ? cat.zh : cat.en,
         })

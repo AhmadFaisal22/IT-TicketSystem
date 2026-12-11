@@ -4,7 +4,6 @@ export default {
     tickets: 'Tickets',
     myTasks: 'My Tasks',
     assets: 'Inventory',
-    newTicket: 'New Ticket',
     admin: 'Admin',
     users: 'Users',
     departments: 'Departments',
@@ -17,7 +16,6 @@ export default {
   },
   myTasks: {
     subtitle: 'Tickets assigned to you',
-    showCompleted: 'Show completed',
     done: 'Done',
     empty: 'You have no assigned tickets.'
   },
@@ -27,7 +25,7 @@ export default {
     loginSubtitle: 'IT HelpDesk — Internal Support System',
     google: 'Google',
     microsoft: 'Microsoft',
-    welcomeTitle: 'Welcome to IT Ticketing! 👋',
+    welcomeTitle: 'Sign in to IT Ticketing',
     welcomeSubtitle: 'Please sign-in to your account',
     email: 'Email',
     emailPlaceholder: 'Enter your email',
@@ -38,7 +36,6 @@ export default {
     noAccount: 'No account yet?',
     register: 'Register',
     signingIn: 'Signing in…',
-    loginFailed: 'Login failed. Please check your credentials.',
     invalidCredentials: 'Incorrect email or password.',
     accountDisabled: 'Your account has been disabled. Contact your IT administrator.',
     tooManyAttempts: 'Too many failed attempts.',
@@ -73,7 +70,6 @@ export default {
     unassigned: 'Unassigned',
     noTickets: 'No tickets found',
     createFirst: 'Create your first ticket',
-    filters: 'Filters',
     search: 'Search tickets...',
     dateFrom: 'From date',
     dateTo: 'To date',
@@ -94,11 +90,6 @@ export default {
       create: 'Create Ticket',
       edit: 'Edit Ticket',
       delete: 'Delete Ticket',
-      update: 'Update',
-      assign: 'Assign',
-      resolve: 'Resolve',
-      close: 'Close',
-      reopen: 'Reopen'
     }
   },
   comment: {
@@ -110,7 +101,6 @@ export default {
     attach: 'Attach files (images, PDF)'
   },
   dashboard: {
-    title: 'Dashboard',
     totalOpen: 'Open Tickets',
     avgResolution: 'Avg. Resolution Time',
     slaCompliance: 'SLA Compliance',
@@ -181,7 +171,6 @@ export default {
       uploadFailed: 'Upload failed. Please try again.'
     },
     assetOptions: {
-      title: 'Inventory Options',
       categories: 'Categories',
       locations: 'Locations',
       addCategory: 'Add Category',
@@ -213,7 +202,6 @@ export default {
     assetTag: 'Fixed Assets Tag#',
     lastName: 'Last Name',
     firstName: 'First Name',
-    name: 'Name',
     category: 'Category',
     manufacturer: 'Manufacturer',
     model: 'Model',
@@ -241,13 +229,7 @@ export default {
     importResult: '{created} created, {rejected} rejected',
     deleteConfirm: 'Delete {tag}? Warning: this is permanent — once deleted, the asset and its history are gone for good.',
     selectUser: 'Select a user',
-    selectDept: 'Select a department',
     noAssignableUsers: 'No users found',
-    category_labels: {
-      laptop: 'Laptop', desktop: 'Desktop', monitor: 'Monitor', printer: 'Printer',
-      network: 'Network Device', phone: 'Phone', peripheral: 'Peripheral',
-      software_license: 'Software License', other: 'Other',
-    },
     status_labels: {
       in_stock: 'In Stock', assigned: 'Assigned', in_repair: 'In Repair',
       retired: 'Retired', lost: 'Lost',
@@ -274,13 +256,10 @@ export default {
     cancel: 'Cancel',
     delete: 'Delete',
     edit: 'Edit',
-    confirm: 'Confirm',
     loading: 'Loading...',
     error: 'An error occurred.',
     conflict: 'This record was changed by someone else. Please reload and try again.',
-    success: 'Saved successfully.',
     breached: 'SLA Breached',
-    onTime: 'On Time',
     all: 'All',
     ticketNotFound: 'This ticket no longer exists. It may have been deleted.',
     backToTickets: 'Back to Tickets',

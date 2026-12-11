@@ -2,12 +2,12 @@
   <div>
     <!-- Range selector (segmented) -->
     <div class="flex items-center justify-between mb-6">
-      <div class="inline-flex rounded-btn bg-white dark:bg-slate-800 border border-gray-200 dark:border-slate-700 p-1 shadow-soft">
+      <div class="inline-flex rounded-btn bg-white border border-gray-200 p-1">
         <button v-for="r in ranges" :key="r.value" @click="range = r.value; loadData()"
-          class="px-3.5 py-1.5 rounded-[10px] text-sm font-semibold transition"
+          class="px-3 py-1 rounded-md text-sm font-medium transition"
           :class="range === r.value
-            ? 'bg-brand-600 text-white shadow-soft'
-            : 'text-gray-600 hover:bg-gray-100 dark:text-gray-300 dark:hover:bg-slate-700'">
+            ? 'bg-gray-100 text-gray-900'
+            : 'text-gray-500 hover:text-gray-900'">
           {{ t(`dashboard.range.${r.key}`) }}
         </button>
       </div>
@@ -30,12 +30,12 @@
     <!-- Charts row 1 -->
     <div class="grid grid-cols-1 lg:grid-cols-2 gap-4 mb-4">
       <BaseCard>
-        <h3 class="font-semibold text-gray-700 mb-4">{{ t('dashboard.trend') }}</h3>
+        <h3 class="text-sm font-semibold text-gray-900 mb-4">{{ t('dashboard.trend') }}</h3>
         <apexchart v-if="trendSeries.length" type="area" height="220"
           :options="trendOptions" :series="trendSeries" />
       </BaseCard>
       <BaseCard>
-        <h3 class="font-semibold text-gray-700 mb-4">{{ t('dashboard.ticketsByStatus') }}</h3>
+        <h3 class="text-sm font-semibold text-gray-900 mb-4">{{ t('dashboard.ticketsByStatus') }}</h3>
         <apexchart v-if="statusSeries.length" type="donut" height="220"
           :options="statusOptions" :series="statusSeries" />
       </BaseCard>
@@ -44,12 +44,12 @@
     <!-- Charts row 2 -->
     <div class="grid grid-cols-1 lg:grid-cols-3 gap-4 mb-4">
       <BaseCard>
-        <h3 class="font-semibold text-gray-700 mb-4">{{ t('dashboard.ticketsByPriority') }}</h3>
+        <h3 class="text-sm font-semibold text-gray-900 mb-4">{{ t('dashboard.ticketsByPriority') }}</h3>
         <apexchart v-if="prioritySeries.length" type="bar" height="200"
           :options="priorityOptions" :series="prioritySeries" />
       </BaseCard>
       <BaseCard class="lg:col-span-2">
-        <h3 class="font-semibold text-gray-700 mb-4">{{ t('dashboard.ticketsByDept') }}</h3>
+        <h3 class="text-sm font-semibold text-gray-900 mb-4">{{ t('dashboard.ticketsByDept') }}</h3>
         <apexchart v-if="deptSeries.length" type="bar" height="200"
           :options="deptOptions" :series="deptSeries" />
       </BaseCard>
@@ -57,11 +57,11 @@
 
     <!-- IT Staff workload -->
     <BaseCard>
-      <h3 class="font-semibold text-gray-700 mb-4">{{ t('dashboard.itWorkload') }}</h3>
+      <h3 class="text-sm font-semibold text-gray-900 mb-4">{{ t('dashboard.itWorkload') }}</h3>
       <div class="grid grid-cols-2 md:grid-cols-4 gap-3 sm:gap-4">
         <div v-for="staff in stats?.it_staff_load" :key="staff.id"
           class="flex items-center gap-3 p-3 bg-gray-50 rounded-input">
-          <div class="w-9 h-9 rounded-full bg-brand-100 flex items-center justify-center text-sm font-bold text-brand-700 flex-shrink-0">
+          <div class="w-9 h-9 rounded-full bg-gray-200 flex items-center justify-center text-sm font-semibold text-gray-700 flex-shrink-0">
             {{ staff.name?.[0]?.toUpperCase() }}
           </div>
           <div class="min-w-0">
@@ -109,18 +109,27 @@ async function loadData() {
 
 const theme = useThemeStore()
 
+// Ember palette for charts. Light and dark differ so marks keep their
+// contrast against the panel colour in both themes.
+const palette = computed(() => theme.isDark
+  ? { accent: '#e04a40', ok: '#4ade80', warn: '#fbbf24', info: '#7aa2ff', neutral: '#6b655f',
+      text: '#a8a29e', strong: '#f5f3f0', grid: '#2b2825', panel: '#1b1917' }
+  : { accent: '#b8231c', ok: '#15803d', warn: '#b45309', info: '#1d4ed8', neutral: '#a8a29e',
+      text: '#57534e', strong: '#1c1917', grid: '#e8e5df', panel: '#ffffff' })
+
 // ApexCharts defaults to dark text; follow the app theme so legends/axes
 // stay readable in dark mode.
 const baseChart = computed(() => ({
   toolbar: { show: false },
-  foreColor: theme.isDark ? '#cbd5e1' : '#373d3f',
+  foreColor: palette.value.text,
+  fontFamily: 'inherit',
 }))
 const baseTooltip = computed(() => ({ theme: theme.isDark ? 'dark' : 'light' }))
 
-// Soft, dashed gridlines + no chart border for a cleaner, modern look.
+// Hairline horizontal gridlines only.
 const gridStyle = computed(() => ({
-  borderColor: theme.isDark ? '#334155' : '#eef2f7',
-  strokeDashArray: 4,
+  borderColor: palette.value.grid,
+  strokeDashArray: 0,
   xaxis: { lines: { show: false } },
   padding: { left: 8, right: 8 },
 }))
@@ -134,53 +143,50 @@ const trendSeries = computed(() => {
 })
 
 const trendOptions = computed(() => ({
-  chart: { ...baseChart.value, dropShadow: { enabled: true, top: 4, left: 0, blur: 4, opacity: 0.12 } },
+  chart: baseChart.value,
   tooltip: baseTooltip.value,
   xaxis: { categories: stats.value?.trends?.map((t: any) => t.date) || [], axisBorder: { show: false }, axisTicks: { show: false } },
-  colors: ['#dc2626', '#16a34a'],
-  stroke: { curve: 'smooth', width: 3 },
-  fill: {
-    type: 'gradient',
-    gradient: { shadeIntensity: 1, opacityFrom: 0.4, opacityTo: 0.02, stops: [0, 95] },
-  },
+  colors: [palette.value.accent, palette.value.neutral],
+  stroke: { curve: 'straight', width: 2 },
+  fill: { type: 'solid', opacity: [0.08, 0] },
   grid: gridStyle.value,
-  markers: { size: 0, hover: { size: 5 } },
+  markers: { size: 0, hover: { size: 4 } },
   dataLabels: { enabled: false },
-  legend: { position: 'top', markers: { radius: 12 } },
+  legend: { position: 'top', horizontalAlign: 'right', markers: { size: 5, strokeWidth: 0 } },
 }))
 
 const statusLabels = ['open', 'in_progress', 'pending', 'resolved', 'closed']
-// Aligned to the redesign palette: open=red, in_progress=blue, pending=amber,
-// resolved=green, closed=slate.
-const statusColors = ['#dc2626', '#2563eb', '#d97706', '#16a34a', '#64748b']
+// Same colours as the status pills: open, in_progress, pending, resolved, closed.
+const statusColors = computed(() => {
+  const p = palette.value
+  return [p.accent, p.info, p.warn, p.ok, p.neutral]
+})
 
 const statusSeries = computed(() =>
   stats.value ? statusLabels.map(s => stats.value.status_counts[s] || 0) : []
 )
 const statusOptions = computed(() => ({
   labels: statusLabels.map(s => t(`ticket.${s}`)),
-  colors: statusColors,
-  legend: { position: 'bottom', markers: { radius: 12 } },
+  colors: statusColors.value,
+  legend: { position: 'bottom', markers: { size: 5, strokeWidth: 0 } },
   tooltip: baseTooltip.value,
   chart: baseChart.value,
-  stroke: { width: 0 },
+  // A thin gap in the panel colour separates the segments.
+  stroke: { width: 2, colors: [palette.value.panel] },
   dataLabels: { enabled: false },
-  fill: {
-    type: 'gradient',
-    gradient: { shade: theme.isDark ? 'dark' : 'light', shadeIntensity: 0.35, opacityFrom: 1, opacityTo: 0.9 },
-  },
+  fill: { type: 'solid' },
   plotOptions: {
     pie: {
       donut: {
         size: '72%',
         labels: {
           show: true,
-          value: { fontSize: '22px', fontWeight: 800, color: theme.isDark ? '#f1f5f9' : '#111827' },
+          value: { fontSize: '22px', fontWeight: 600, color: palette.value.strong },
           total: {
             show: true,
             label: t('ticket.status'),
             fontSize: '12px',
-            color: theme.isDark ? '#94a3b8' : '#6b7280',
+            color: palette.value.text,
             formatter: (w: any) => w.globals.seriesTotals.reduce((a: number, b: number) => a + b, 0),
           },
         },
@@ -197,14 +203,11 @@ const priorityOptions = computed(() => ({
   chart: baseChart.value,
   tooltip: baseTooltip.value,
   xaxis: { categories: priorityLabels.map(p => t(`ticket.${p}`)), axisBorder: { show: false }, axisTicks: { show: false } },
-  colors: ['#dc2626', '#f97316', '#2563eb', '#64748b'],
-  plotOptions: { bar: { distributed: true, borderRadius: 8, borderRadiusApplication: 'end', columnWidth: '55%' } },
-  fill: {
-    type: 'gradient',
-    gradient: { shade: 'dark', type: 'vertical', shadeIntensity: 0.2, opacityFrom: 1, opacityTo: 0.85, stops: [0, 100] },
-  },
+  colors: [palette.value.accent, palette.value.warn, palette.value.info, palette.value.neutral],
+  plotOptions: { bar: { distributed: true, borderRadius: 4, borderRadiusApplication: 'end', columnWidth: '50%', dataLabels: { position: 'top' } } },
+  fill: { type: 'solid' },
   grid: gridStyle.value,
-  dataLabels: { enabled: true, style: { fontWeight: 700, colors: ['#fff'] } },
+  dataLabels: { enabled: true, offsetY: -20, style: { fontSize: '12px', fontWeight: 600, colors: [palette.value.text] } },
   legend: { show: false },
 }))
 
@@ -222,14 +225,11 @@ const deptOptions = computed(() => ({
     axisBorder: { show: false },
     axisTicks: { show: false },
   },
-  colors: ['#dc2626'],
-  fill: {
-    type: 'gradient',
-    gradient: { type: 'vertical', gradientToColors: ['#f97316'], shadeIntensity: 1, opacityFrom: 1, opacityTo: 1, stops: [0, 100] },
-  },
+  colors: [palette.value.accent],
+  fill: { type: 'solid' },
   grid: gridStyle.value,
-  dataLabels: { enabled: true, style: { fontWeight: 700, colors: ['#fff'] } },
-  plotOptions: { bar: { borderRadius: 8, borderRadiusApplication: 'end', columnWidth: '45%' } },
+  dataLabels: { enabled: true, offsetY: -20, style: { fontSize: '12px', fontWeight: 600, colors: [palette.value.text] } },
+  plotOptions: { bar: { borderRadius: 4, borderRadiusApplication: 'end', columnWidth: '40%', dataLabels: { position: 'top' } } },
 }))
 
 onMounted(loadData)

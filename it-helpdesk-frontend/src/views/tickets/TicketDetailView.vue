@@ -182,10 +182,11 @@
           </div>
           <div v-if="ticket.category">
             <dt class="text-gray-500">{{ t('ticket.category') }}</dt>
-            <dd class="text-gray-800 font-medium text-sm mt-0.5">
-              {{ categoryEmoji }} {{ getCategoryLabel(ticket.category, locale) }}
+            <dd class="flex items-center gap-1.5 text-gray-800 font-medium text-sm mt-0.5">
+              <CategoryIcon :category="ticket.category" class="w-4 h-4 text-gray-400 shrink-0" />
+              {{ getCategoryLabel(ticket.category, locale) }}
             </dd>
-            <dd v-if="ticket.subcategory" class="text-gray-500 text-xs mt-0.5 pl-4">
+            <dd v-if="ticket.subcategory" class="text-gray-500 text-xs mt-0.5 pl-[22px]">
               ↳ {{ getSubCategoryLabel(ticket.category, ticket.subcategory, locale) }}
             </dd>
           </div>
@@ -261,11 +262,12 @@ import { useTicketStore } from '@/stores/tickets'
 import { useAuthStore } from '@/stores/auth'
 import { userApi, commentApi } from '@/api'
 import type { Comment, Attachment } from '@/stores/tickets'
-import { CATEGORIES, getCategoryLabel, getSubCategoryLabel } from '@/constants/categories'
+import { getCategoryLabel, getSubCategoryLabel } from '@/constants/categories'
 import { downloadAttachment, attachmentPreviewUrl } from '@/utils/attachments'
 import { useAttachmentPreview } from '@/composables/useAttachmentPreview'
 import { backToList } from '@/utils/backToList'
 import StatusBadge from '@/components/ui/StatusBadge.vue'
+import CategoryIcon from '@/components/tickets/CategoryIcon.vue'
 import ImageLightbox from '@/components/ui/ImageLightbox.vue'
 import { ArrowDownTrayIcon, PaperClipIcon } from '@heroicons/vue/24/outline'
 
@@ -292,10 +294,6 @@ const assignedTo = ref<number | null>(null)
 
 const statuses = ['open', 'in_progress', 'pending', 'resolved', 'closed']
 const availableStatuses = computed(() => statuses.filter(s => s !== ticket.value?.status))
-
-const categoryEmoji = computed(() =>
-  CATEGORIES.find(c => c.id === ticket.value?.category)?.emoji ?? ''
-)
 
 const previewUrls = ref<Record<number, string>>({})
 

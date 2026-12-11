@@ -7,27 +7,27 @@
 
     <!-- Sidebar -->
     <aside
-      class="w-64 bg-white text-gray-700 dark:bg-gray-900 dark:text-white border-r border-gray-200 dark:border-gray-800 flex flex-col fixed h-full z-30 transition-[width,transform] duration-300 ease-in-out"
+      class="pw-sidebar w-64 text-gray-600 border-r border-gray-200 flex flex-col fixed h-full z-30 transition-[width,transform] duration-300 ease-in-out"
       :class="[collapsed ? 'lg:w-16' : 'lg:w-64', sidebarOpen ? 'translate-x-0' : '-translate-x-full lg:translate-x-0']">
 
-      <div class="h-16 flex items-center px-4 sm:pl-6 sm:pr-3 border-b border-gray-200 dark:border-gray-700"
+      <div class="h-16 flex items-center px-4 sm:pl-6 sm:pr-3 border-b border-gray-200"
         :class="collapsed ? 'lg:px-0' : ''">
         <div class="flex items-center justify-between w-full" :class="collapsed ? 'lg:justify-center' : ''">
-          <div class="flex items-center gap-3 overflow-hidden transition-[max-width,opacity,transform] duration-200 ease-out"
+          <div class="flex flex-col items-start gap-1 overflow-hidden transition-[max-width,opacity,transform] duration-200 ease-out"
             :class="collapsed ? 'lg:max-w-0 lg:opacity-0 lg:-translate-x-1' : 'lg:max-w-48 lg:opacity-100 lg:translate-x-0'">
-            <img src="/SEG Logo.png" alt="SEG Solar" class="h-8 w-auto object-contain" />
-            <span class="font-bold text-sm leading-tight text-gray-900 dark:text-white">IT Ticketing<br/>System</span>
+            <AppLogo class="h-7" />
+            <span class="font-semibold text-[11px] leading-none tracking-wide whitespace-nowrap text-gray-500">IT Ticketing System</span>
           </div>
           <!-- Mobile close -->
           <button @click="sidebarOpen = false"
-            class="lg:hidden p-1.5 rounded text-gray-500 hover:text-gray-900 hover:bg-gray-100 dark:text-gray-400 dark:hover:text-white dark:hover:bg-gray-700 transition">
+            class="lg:hidden p-1.5 rounded text-gray-500 hover:text-gray-900 hover:bg-gray-100 transition">
             <svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
               <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/>
             </svg>
           </button>
           <!-- Desktop collapse toggle -->
           <button @click="toggleCollapsed" :title="collapsed ? t('nav.expand') : t('nav.collapse')"
-            class="hidden lg:flex p-1.5 rounded text-gray-500 hover:text-gray-900 hover:bg-gray-100 dark:text-gray-400 dark:hover:text-white dark:hover:bg-gray-700 transition">
+            class="hidden lg:flex p-1.5 rounded text-gray-500 hover:text-gray-900 hover:bg-gray-100 transition">
             <svg class="w-5 h-5 transition-transform" :class="collapsed ? 'rotate-180' : ''" fill="none" viewBox="0 0 24 24" stroke="currentColor">
               <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 19l-7-7 7-7m8 14l-7-7 7-7"/>
             </svg>
@@ -37,30 +37,28 @@
 
       <nav class="flex-1 px-3 py-4 space-y-1 overflow-x-hidden overflow-y-auto">
         <router-link v-for="item in navItems" :key="item.name" :to="item.to" :title="t(item.label)"
-          class="flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium transition-[background-color,color,gap] duration-200"
+          class="flex items-center gap-3 px-3 py-2 rounded-lg text-sm font-medium transition-[background-color,color,gap] duration-200"
           :class="[navLinkClass(item), collapsed ? 'lg:justify-center lg:gap-0' : '']">
-          <img v-if="item.iconImg" :src="item.iconImg" class="w-5 h-5 object-contain flex-shrink-0" :class="navImageClass(item)" />
-          <component v-else :is="item.icon" class="w-5 h-5 flex-shrink-0" />
+          <component :is="item.icon" class="w-5 h-5 flex-shrink-0" />
           <span :class="[sidebarLabelBase, sidebarLabelClass]">{{ t(item.label) }}</span>
         </router-link>
 
         <template v-if="auth.isAdmin">
-          <div class="h-8 px-3 text-xs font-semibold text-gray-400 dark:text-gray-500 uppercase tracking-wider flex items-center"
+          <div class="h-8 px-3 text-xs font-semibold text-gray-400 uppercase tracking-wider flex items-center"
             :class="collapsed ? 'lg:justify-center lg:px-0' : ''">
             <span :class="[sidebarLabelBase, sidebarLabelClass]">{{ t('nav.admin') }}</span>
           </div>
           <router-link v-for="item in adminItems" :key="item.name" :to="item.to" :title="t(item.label)"
-            class="flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium transition-[background-color,color,gap] duration-200"
+            class="flex items-center gap-3 px-3 py-2 rounded-lg text-sm font-medium transition-[background-color,color,gap] duration-200"
             :class="[navLinkClass(item), collapsed ? 'lg:justify-center lg:gap-0' : '']">
-            <img v-if="item.iconImg" :src="item.iconImg" class="w-5 h-5 object-contain flex-shrink-0" :class="navImageClass(item)" />
-            <component v-else :is="item.icon" class="w-5 h-5 flex-shrink-0" />
+            <component :is="item.icon" class="w-5 h-5 flex-shrink-0" />
             <span :class="[sidebarLabelBase, sidebarLabelClass]">{{ t(item.label) }}</span>
           </router-link>
 
           <!-- Inventory Options: expandable group with three sub-pages -->
           <button @click="inventoryOpen = !inventoryOpen" :title="t('nav.assetOptions')"
-            class="w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium transition-[background-color,color] duration-200"
-            :class="[inventoryActive ? 'bg-red-600 text-white' : 'text-gray-600 hover:bg-gray-100 hover:text-gray-900 dark:text-gray-300 dark:hover:bg-gray-800 dark:hover:text-white', collapsed ? 'lg:hidden' : '']">
+            class="w-full flex items-center gap-3 px-3 py-2 rounded-lg text-sm font-medium transition-[background-color,color] duration-200"
+            :class="[inventoryActive ? 'pw-nav-active' : 'text-gray-600 hover:bg-gray-100 hover:text-gray-900', collapsed ? 'lg:hidden' : '']">
             <AdjustmentsHorizontalIcon class="w-5 h-5 flex-shrink-0" />
             <span class="flex-1 text-left" :class="[sidebarLabelBase, sidebarLabelClass]">{{ t('nav.assetOptions') }}</span>
             <svg class="w-4 h-4 flex-shrink-0 transition-transform" :class="inventoryOpen ? 'rotate-180' : ''"
@@ -70,8 +68,8 @@
           </button>
           <!-- Collapsed icon rail: link straight to the first sub-page -->
           <router-link :to="inventoryChildren[0].to" :title="t('nav.assetOptions')"
-            class="hidden items-center justify-center px-3 py-2.5 rounded-lg transition-[background-color,color] duration-200"
-            :class="[collapsed ? 'lg:flex' : '', inventoryActive ? 'bg-red-600 text-white' : 'text-gray-600 hover:bg-gray-100 hover:text-gray-900 dark:text-gray-300 dark:hover:bg-gray-800 dark:hover:text-white']">
+            class="hidden items-center justify-center px-3 py-2 rounded-lg transition-[background-color,color] duration-200"
+            :class="[collapsed ? 'lg:flex' : '', inventoryActive ? 'pw-nav-active' : 'text-gray-600 hover:bg-gray-100 hover:text-gray-900']">
             <AdjustmentsHorizontalIcon class="w-5 h-5 flex-shrink-0" />
           </router-link>
           <!-- Sub-pages -->
@@ -86,15 +84,15 @@
       </nav>
 
       <!-- User section -->
-      <div class="px-3 py-4 border-t border-gray-200 dark:border-gray-700">
+      <div class="px-3 py-4 border-t border-gray-200">
         <div class="flex items-center gap-3 px-3 mb-3" :class="collapsed ? 'lg:justify-center lg:px-0 lg:mb-2' : ''">
           <img v-if="auth.user?.avatar" :src="auth.user.avatar" class="w-8 h-8 rounded-full flex-shrink-0" />
-          <div v-else class="w-8 h-8 rounded-full bg-red-600 flex items-center justify-center text-xs font-bold flex-shrink-0">
+          <div v-else class="w-8 h-8 rounded-full bg-brand-50 text-brand-700 flex items-center justify-center text-xs font-semibold flex-shrink-0">
             {{ auth.user?.name?.[0]?.toUpperCase() }}
           </div>
           <div class="flex-1 min-w-0" :class="collapsed ? 'lg:hidden' : ''">
-            <p class="text-sm font-medium text-gray-900 dark:text-white truncate">{{ auth.user?.name }}</p>
-            <p class="text-xs text-gray-500 dark:text-gray-400">{{ roleLabel }}</p>
+            <p class="text-sm font-medium text-gray-900 truncate">{{ auth.user?.name }}</p>
+            <p class="text-xs text-gray-500">{{ roleLabel }}</p>
           </div>
         </div>
 
@@ -104,20 +102,20 @@
             <ThemeToggle />
             <div class="flex gap-2">
               <button @click="setLocale('en')"
-                :class="currentLocale === 'en' ? 'text-red-600 dark:text-red-400 font-bold' : 'text-gray-500 hover:text-gray-700 dark:hover:text-gray-300'">EN</button>
-              <span class="text-gray-300 dark:text-gray-600">|</span>
+                :class="currentLocale === 'en' ? 'text-brand-700 font-semibold' : 'text-gray-500 hover:text-gray-700'">EN</button>
+              <span class="text-gray-300">|</span>
               <button @click="setLocale('zh')"
-                :class="currentLocale === 'zh' ? 'text-red-600 dark:text-red-400 font-bold' : 'text-gray-500 hover:text-gray-700 dark:hover:text-gray-300'">中文</button>
+                :class="currentLocale === 'zh' ? 'text-brand-700 font-semibold' : 'text-gray-500 hover:text-gray-700'">中文</button>
             </div>
           </div>
-          <button @click="handleLogout" class="text-gray-500 hover:text-gray-900 dark:text-gray-400 dark:hover:text-white text-xs">{{ t('nav.logout') }}</button>
+          <button @click="handleLogout" class="text-gray-500 hover:text-gray-900 text-xs">{{ t('nav.logout') }}</button>
         </div>
 
         <!-- Collapsed controls (desktop icon-only) -->
         <div class="hidden flex-col items-center gap-3" :class="collapsed ? 'lg:flex' : ''">
           <ThemeToggle />
           <button @click="handleLogout" :title="t('nav.logout')"
-            class="p-1.5 rounded text-gray-500 hover:text-gray-900 hover:bg-gray-100 dark:text-gray-400 dark:hover:text-white dark:hover:bg-gray-700 transition">
+            class="p-1.5 rounded text-gray-500 hover:text-gray-900 hover:bg-gray-100 transition">
             <svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
               <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h4a3 3 0 013 3v1"/>
             </svg>
@@ -131,7 +129,7 @@
       :class="collapsed ? 'lg:ml-16' : 'lg:ml-64'">
 
       <!-- Top bar -->
-      <header class="bg-white dark:bg-gray-800 border-b border-gray-200 dark:border-gray-700 px-4 sm:px-6 h-16 flex items-center justify-between sticky top-0 z-10">
+      <header class="pw-topbar border-b border-gray-200 px-4 sm:px-6 h-16 flex items-center justify-between sticky top-0 z-10">
         <div class="flex items-center gap-3">
           <!-- Hamburger (mobile only) -->
           <button @click="sidebarOpen = true"
@@ -140,7 +138,7 @@
               <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 12h16M4 18h16"/>
             </svg>
           </button>
-          <h1 class="text-base sm:text-xl font-semibold text-gray-800 dark:text-gray-100 truncate">{{ pageTitle }}</h1>
+          <h1 class="text-base sm:text-lg font-semibold tracking-tight text-gray-900 truncate">{{ pageTitle }}</h1>
         </div>
         <div class="flex items-center gap-2 sm:gap-4 flex-shrink-0">
           <NotificationBell />
@@ -161,10 +159,14 @@
 </template>
 
 <script setup lang="ts">
+import AppLogo from '@/components/ui/AppLogo.vue'
 import { ref, computed, watch, onMounted } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useRoute, useRouter } from 'vue-router'
-import { ComputerDesktopIcon, AdjustmentsHorizontalIcon, ClipboardDocumentCheckIcon, DocumentArrowDownIcon } from '@heroicons/vue/24/outline'
+import {
+  AdjustmentsHorizontalIcon, BuildingOffice2Icon, ClipboardDocumentCheckIcon, ClockIcon,
+  ComputerDesktopIcon, DocumentArrowDownIcon, Squares2X2Icon, TicketIcon, UsersIcon,
+} from '@heroicons/vue/24/outline'
 import { useAuthStore } from '@/stores/auth'
 import { useNotificationStore } from '@/stores/notifications'
 import NotificationBell from '@/components/ui/NotificationBell.vue'
@@ -197,7 +199,7 @@ watch(() => route.name, () => {
   if (inventoryActive.value) inventoryOpen.value = true
 })
 
-type NavItem = { name: string; to: string; label: string; icon?: any; iconImg?: string; prefix?: string }
+type NavItem = { name: string; to: string; label: string; icon?: any; prefix?: string }
 
 function isNavActive(item: NavItem) {
   return route.name === item.name || String(route.name).startsWith(item.prefix || item.name)
@@ -205,25 +207,19 @@ function isNavActive(item: NavItem) {
 
 function navLinkClass(item: NavItem) {
   return isNavActive(item)
-    ? 'bg-red-600 text-white'
-    : 'text-gray-600 hover:bg-gray-100 hover:text-gray-900 dark:text-gray-300 dark:hover:bg-gray-800 dark:hover:text-white'
-}
-
-function navImageClass(item: NavItem) {
-  return isNavActive(item)
-    ? 'brightness-0 invert'
-    : 'brightness-0 opacity-75 dark:brightness-100 dark:invert-0 dark:opacity-100'
+    ? 'pw-nav-active'
+    : 'text-gray-600 hover:bg-gray-100 hover:text-gray-900'
 }
 
 const navItems = computed((): NavItem[] => {
   // Dashboard shows IT-only KPIs/charts, so regular users don't see the link
   // (the route itself redirects them to Tickets anyway).
   const items: NavItem[] = [
-    { name: 'tickets', to: '/tickets', label: 'nav.tickets', iconImg: '/icons8-ticket-50.png', prefix: 'ticket' },
+    { name: 'tickets', to: '/tickets', label: 'nav.tickets', icon: TicketIcon, prefix: 'ticket' },
   ]
   if (auth.isItStaff) {
     items.unshift(
-      { name: 'dashboard', to: '/', label: 'nav.dashboard', iconImg: '/Dash.png' },
+      { name: 'dashboard', to: '/', label: 'nav.dashboard', icon: Squares2X2Icon },
       { name: 'my-tasks', to: '/my-tasks', label: 'nav.myTasks', icon: ClipboardDocumentCheckIcon, prefix: 'my-task' }
     )
     items.push({ name: 'assets', to: '/assets', label: 'nav.assets', icon: ComputerDesktopIcon, prefix: 'asset' })
@@ -233,11 +229,11 @@ const navItems = computed((): NavItem[] => {
 
 const adminItems = computed((): NavItem[] => {
   const items: NavItem[] = [
-    { name: 'admin-departments', to: '/admin/departments', label: 'nav.departments', iconImg: '/Dept.png' },
-    { name: 'admin-sla', to: '/admin/sla', label: 'nav.sla', iconImg: '/SLA.png' },
+    { name: 'admin-departments', to: '/admin/departments', label: 'nav.departments', icon: BuildingOffice2Icon },
+    { name: 'admin-sla', to: '/admin/sla', label: 'nav.sla', icon: ClockIcon },
   ]
   if (auth.isAdmin) {
-    items.unshift({ name: 'admin-users', to: '/admin/users', label: 'nav.users', iconImg: '/Users.png' })
+    items.unshift({ name: 'admin-users', to: '/admin/users', label: 'nav.users', icon: UsersIcon })
     items.push({ name: 'admin-resources', to: '/admin/resources', label: 'nav.resources', icon: DocumentArrowDownIcon })
   }
   return items

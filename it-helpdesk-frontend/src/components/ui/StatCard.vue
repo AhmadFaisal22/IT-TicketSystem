@@ -1,17 +1,17 @@
 <template>
-  <div class="relative overflow-hidden rounded-card p-5 text-white shadow-soft-lg" :class="gradientClass">
+  <div class="pw-card p-4 sm:p-5">
     <div class="flex items-start justify-between gap-3">
       <div class="min-w-0">
-        <div class="text-3xl font-extrabold leading-none tracking-tight">{{ value }}</div>
-        <div class="mt-1.5 text-sm font-medium text-white/90 truncate">{{ label }}</div>
+        <div class="text-[12.5px] font-medium text-gray-500 truncate">{{ label }}</div>
+        <div class="mt-2 text-[29px] font-semibold leading-none tracking-tight text-gray-900 tabular-nums">{{ value }}</div>
       </div>
-      <div v-if="$slots.icon || icon" class="rounded-xl bg-white/20 p-2 flex-shrink-0">
+      <div v-if="$slots.icon || icon" class="flex-shrink-0" :class="toneClass">
         <slot name="icon">
           <component :is="icon" v-if="icon" class="w-5 h-5" />
         </slot>
       </div>
     </div>
-    <div v-if="trend" class="mt-3 text-xs font-medium text-white/85">{{ trend }}</div>
+    <div v-if="trend" class="mt-3 text-xs text-gray-500">{{ trend }}</div>
   </div>
 </template>
 
@@ -26,14 +26,15 @@ const props = withDefaults(defineProps<{
   trend?: string
 }>(), { variant: 'brand' })
 
+// The variant only colours the small icon; the card itself stays neutral.
 const map: Record<string, string> = {
-  open: 'bg-grad-open',
-  brand: 'bg-grad-brand',
-  progress: 'bg-grad-progress',
-  pending: 'bg-grad-pending',
-  resolved: 'bg-grad-resolved',
-  closed: 'bg-grad-closed',
+  open: 'text-brand-600',
+  brand: 'text-brand-600',
+  progress: 'pw-tone-info',
+  pending: 'pw-tone-warn',
+  resolved: 'pw-tone-ok',
+  closed: 'pw-tone-neutral',
 }
 
-const gradientClass = computed(() => map[props.variant] || map.brand)
+const toneClass = computed(() => map[props.variant] || map.brand)
 </script>

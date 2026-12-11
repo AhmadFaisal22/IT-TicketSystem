@@ -14,7 +14,6 @@ export interface SubCategory {
 
 export interface Category {
   id: string
-  emoji: string
   short_en: string
   short_zh: string
   en: string
@@ -25,7 +24,6 @@ export interface Category {
 export const CATEGORIES: Category[] = [
   {
     id: 'hardware',
-    emoji: '🖥️',
     short_en: 'Hardware',
     short_zh: '硬件',
     en: 'Hardware Issues',
@@ -40,7 +38,6 @@ export const CATEGORIES: Category[] = [
   },
   {
     id: 'software',
-    emoji: '💻',
     short_en: 'Software',
     short_zh: '软件',
     en: 'Software Issues',
@@ -63,7 +60,6 @@ export const CATEGORIES: Category[] = [
   },
   {
     id: 'network',
-    emoji: '🌐',
     short_en: 'Network',
     short_zh: '网络',
     en: 'Network & Connectivity',
@@ -78,7 +74,6 @@ export const CATEGORIES: Category[] = [
   },
   {
     id: 'access',
-    emoji: '🔐',
     short_en: 'Access & ID',
     short_zh: '访问管理',
     en: 'Access & Identity Management',
@@ -93,7 +88,6 @@ export const CATEGORIES: Category[] = [
   },
   {
     id: 'email',
-    emoji: '📧',
     short_en: 'Email',
     short_zh: '邮件',
     en: 'Email & Communication',
@@ -118,7 +112,6 @@ export const CATEGORIES: Category[] = [
   },
   {
     id: 'data',
-    emoji: '🗄️',
     short_en: 'Data',
     short_zh: '数据',
     en: 'Data & Storage',
@@ -133,7 +126,6 @@ export const CATEGORIES: Category[] = [
   },
   {
     id: 'cloud',
-    emoji: '☁️',
     short_en: 'Cloud',
     short_zh: '云服务',
     en: 'Cloud Services',
@@ -147,7 +139,6 @@ export const CATEGORIES: Category[] = [
   },
   {
     id: 'security',
-    emoji: '🛡️',
     short_en: 'Security',
     short_zh: '安全',
     en: 'Security Incidents',
@@ -162,7 +153,6 @@ export const CATEGORIES: Category[] = [
   },
   {
     id: 'system',
-    emoji: '🔧',
     short_en: 'System',
     short_zh: '系统',
     en: 'System & Server Issues',
@@ -177,7 +167,6 @@ export const CATEGORIES: Category[] = [
   },
   {
     id: 'service_request',
-    emoji: '📦',
     short_en: 'Service Req.',
     short_zh: '服务申请',
     en: 'Service Requests (Non-Incident)',
@@ -202,7 +191,6 @@ export const CATEGORIES: Category[] = [
   },
   {
     id: 'change',
-    emoji: '🔄',
     short_en: 'Change',
     short_zh: '变更',
     en: 'Change Management',
@@ -216,7 +204,6 @@ export const CATEGORIES: Category[] = [
   },
   {
     id: 'monitoring',
-    emoji: '📊',
     short_en: 'Monitoring',
     short_zh: '监控',
     en: 'Monitoring & Alerts',
@@ -229,7 +216,6 @@ export const CATEGORIES: Category[] = [
   },
   {
     id: 'mobile',
-    emoji: '📱',
     short_en: 'Mobile',
     short_zh: '移动端',
     en: 'Mobile & Remote Access',
@@ -243,7 +229,6 @@ export const CATEGORIES: Category[] = [
   },
   {
     id: 'app_support',
-    emoji: '🧩',
     short_en: 'App Support',
     short_zh: '应用支持',
     en: 'Application-Specific Support',
@@ -257,7 +242,6 @@ export const CATEGORIES: Category[] = [
   },
   {
     id: 'general',
-    emoji: '❓',
     short_en: 'General',
     short_zh: '一般咨询',
     en: 'General Inquiry / Others',

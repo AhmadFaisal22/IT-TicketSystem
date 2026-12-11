@@ -19,7 +19,7 @@
         <select v-model="filters.category" @change="onFilterChange" class="pw-input lg:w-auto">
           <option value="">{{ t('common.all') }} {{ t('ticket.category') }}</option>
           <option v-for="c in CATEGORIES" :key="c.id" :value="c.id">
-            {{ c.emoji }} {{ locale === 'zh' ? c.short_zh : c.short_en }}
+            {{ locale === 'zh' ? c.short_zh : c.short_en }}
           </option>
         </select>
 
@@ -193,7 +193,7 @@
           <button v-for="page in ticketStore.pagination.last_page" :key="page"
             @click="goToPage(page)"
             class="w-8 h-8 rounded-btn text-sm font-medium transition"
-            :class="page === ticketStore.pagination.current_page ? 'bg-brand-600 text-white shadow-soft' : 'hover:bg-gray-100 dark:hover:bg-slate-700'">
+            :class="page === ticketStore.pagination.current_page ? 'bg-brand-600 text-white shadow-soft' : 'hover:bg-gray-100'">
             {{ page }}
           </button>
         </div>

@@ -4,7 +4,7 @@
 
       <!-- Logo -->
       <div class="flex items-center gap-3 mb-8 justify-center">
-        <img src="/SEG Logo.png" alt="SEG Solar" class="h-10 w-auto object-contain" />
+        <AppLogo class="h-8" />
         <span class="text-sm text-gray-400 font-medium">IT Ticketing System</span>
       </div>
 
@@ -116,6 +116,7 @@
 <script setup lang="ts">
 import { ref, reactive, computed, onMounted } from 'vue'
 import { authApi } from '@/api'
+import AppLogo from '@/components/ui/AppLogo.vue'
 
 interface DeptOption { id: number; name: string; name_zh: string }
 

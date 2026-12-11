@@ -13,27 +13,24 @@ const props = withDefaults(defineProps<{
 
 const { t } = useI18n()
 
-// Tint classes reuse the `-50` palette, which the .dark cascade in main.css
-// already darkens — so badges stay legible in both themes.
+// Tone classes are defined in main.css and switch colour with the theme.
 const statusMap: Record<string, string> = {
-  open: 'bg-red-50 text-red-700',
-  in_progress: 'bg-blue-50 text-blue-700',
-  pending: 'bg-yellow-50 text-yellow-700',
-  resolved: 'bg-green-50 text-green-700',
-  closed: 'bg-gray-100 text-gray-600',
-  pending_approval: 'bg-purple-50 text-purple-700',
-  rejected: 'bg-red-50 text-red-700',
+  open: 'pw-tone-danger',
+  in_progress: 'pw-tone-info',
+  pending: 'pw-tone-warn',
+  resolved: 'pw-tone-ok',
+  closed: 'pw-tone-neutral',
 }
 
 const priorityMap: Record<string, string> = {
-  critical: 'bg-red-50 text-red-700',
-  high: 'bg-orange-50 text-orange-700',
-  medium: 'bg-blue-50 text-blue-700',
-  low: 'bg-gray-100 text-gray-600',
+  critical: 'pw-tone-danger',
+  high: 'pw-tone-warn',
+  medium: 'pw-tone-info',
+  low: 'pw-tone-neutral',
 }
 
 const cls = computed(() =>
-  (props.kind === 'priority' ? priorityMap : statusMap)[props.value] || 'bg-gray-100 text-gray-600'
+  (props.kind === 'priority' ? priorityMap : statusMap)[props.value] || 'pw-tone-neutral'
 )
 
 const label = computed(() => t(`ticket.${props.value}`))

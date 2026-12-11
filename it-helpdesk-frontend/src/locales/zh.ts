@@ -4,7 +4,6 @@ export default {
     tickets: '工单列表',
     myTasks: '我的任务',
     assets: '资产',
-    newTicket: '新建工单',
     admin: '管理',
     users: '用户管理',
     departments: '部门管理',
@@ -17,7 +16,6 @@ export default {
   },
   myTasks: {
     subtitle: '指派给你的工单',
-    showCompleted: '显示已完成',
     done: '已完成',
     empty: '你当前没有被指派的工单。'
   },
@@ -27,7 +25,7 @@ export default {
     loginSubtitle: 'IT 服务台 — 内部支持系统',
     google: 'Google',
     microsoft: 'Microsoft',
-    welcomeTitle: '欢迎使用 IT 工单系统！👋',
+    welcomeTitle: '登录 IT 工单系统',
     welcomeSubtitle: '请登录您的账号',
     email: '邮箱',
     emailPlaceholder: '请输入邮箱',
@@ -38,7 +36,6 @@ export default {
     noAccount: '还没有账号？',
     register: '注册',
     signingIn: '登录中…',
-    loginFailed: '登录失败，请检查您的账号或密码。',
     invalidCredentials: '邮箱或密码不正确。',
     accountDisabled: '您的账号已被停用，请联系 IT 管理员。',
     tooManyAttempts: '失败次数过多，请稍后再试。',
@@ -73,7 +70,6 @@ export default {
     unassigned: '未分配',
     noTickets: '暂无工单',
     createFirst: '创建第一个工单',
-    filters: '筛选',
     search: '搜索工单...',
     dateFrom: '开始日期',
     dateTo: '结束日期',
@@ -94,11 +90,6 @@ export default {
       create: '创建工单',
       edit: '编辑工单',
       delete: '删除工单',
-      update: '更新',
-      assign: '分配',
-      resolve: '标记解决',
-      close: '关闭工单',
-      reopen: '重新打开'
     }
   },
   comment: {
@@ -110,7 +101,6 @@ export default {
     attach: '添加附件（图片、PDF）'
   },
   dashboard: {
-    title: '仪表盘',
     totalOpen: '待处理工单',
     avgResolution: '平均解决时间',
     slaCompliance: 'SLA 合规率',
@@ -181,7 +171,6 @@ export default {
       uploadFailed: '上传失败，请重试。'
     },
     assetOptions: {
-      title: '资产选项管理',
       categories: '类别',
       locations: '位置',
       addCategory: '添加类别',
@@ -213,7 +202,6 @@ export default {
     assetTag: '资产编号',
     lastName: '姓',
     firstName: '名',
-    name: '名称',
     category: '类别',
     manufacturer: '厂商',
     model: '型号',
@@ -241,13 +229,7 @@ export default {
     importResult: '成功 {created} 条，失败 {rejected} 条',
     deleteConfirm: '确定删除 {tag} 吗？注意：删除后无法恢复，这台资产及其流转记录将永久消失。',
     selectUser: '选择用户',
-    selectDept: '选择部门',
     noAssignableUsers: '未找到用户',
-    category_labels: {
-      laptop: '笔记本', desktop: '台式机', monitor: '显示器', printer: '打印机',
-      network: '网络设备', phone: '手机', peripheral: '外设',
-      software_license: '软件许可', other: '其他',
-    },
     status_labels: {
       in_stock: '在库', assigned: '已分配', in_repair: '维修中',
       retired: '已报废', lost: '丢失',
@@ -274,13 +256,10 @@ export default {
     cancel: '取消',
     delete: '删除',
     edit: '编辑',
-    confirm: '确认',
     loading: '加载中...',
     error: '操作失败，请重试。',
     conflict: '该记录已被他人修改，请刷新后重试。',
-    success: '保存成功。',
     breached: 'SLA 已超时',
-    onTime: '按时',
     all: '全部',
     ticketNotFound: '该工单不存在，可能已被删除。',
     backToTickets: '返回工单列表',

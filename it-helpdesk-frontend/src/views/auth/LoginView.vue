@@ -1,33 +1,19 @@
 <template>
-  <div class="min-h-screen relative overflow-hidden bg-white">
+  <div class="min-h-screen flex items-center justify-center bg-gray-100 p-4">
+    <div class="w-full max-w-sm">
 
-    <!-- Full-viewport image background (desktop) -->
-    <div class="hidden lg:block absolute inset-0 z-0">
-      <AnimatedMapPanel />
-    </div>
+      <!-- Logo -->
+      <div class="flex items-center gap-3 mb-8 justify-center">
+        <AppLogo class="h-9" />
+        <span class="text-sm text-gray-400 font-medium">IT Ticketing System</span>
+      </div>
 
-    <!-- Gradient blend: image fades into white toward the right -->
-    <div
-      class="hidden lg:block absolute inset-0 z-10 pointer-events-none"
-      style="background: linear-gradient(to right, transparent 38%, rgba(255,255,255,0.55) 52%, rgba(255,255,255,0.92) 63%, #ffffff 74%);"
-    />
+      <!-- Card -->
+      <div class="pw-card p-8">
 
-    <!-- Login form — sits on the right, above the gradient -->
-    <div class="relative z-20 min-h-screen flex lg:justify-end">
-      <div class="w-full lg:w-[46%] flex items-center justify-center p-8 bg-white lg:bg-transparent">
-      <div class="w-full max-w-sm">
-
-        <!-- Logo -->
-        <div class="flex items-center gap-3 mb-8">
-          <img src="/SEG Logo.png" alt="SEG Solar" class="h-11 w-auto object-contain" />
-          <div class="hidden sm:block">
-            <p class="text-xs text-gray-400 leading-tight">IT Ticketing System</p>
-          </div>
-        </div>
-
-        <!-- Welcome heading -->
+        <!-- Heading -->
         <div class="mb-6">
-          <h1 class="text-2xl font-semibold text-gray-800">{{ t('auth.welcomeTitle') }}</h1>
+          <h1 class="text-xl font-semibold tracking-tight text-gray-900">{{ t('auth.welcomeTitle') }}</h1>
           <p class="text-gray-500 text-sm mt-1">{{ t('auth.welcomeSubtitle') }}</p>
         </div>
 
@@ -155,10 +141,10 @@
           <button
             type="submit"
             :disabled="loading || isLocked"
-            class="w-full py-3 text-white font-semibold rounded-btn transition disabled:cursor-not-allowed text-sm tracking-wide"
+            class="w-full py-2.5 text-white font-medium rounded-btn transition disabled:cursor-not-allowed text-sm"
             :class="isLocked
               ? 'bg-gray-400 hover:bg-gray-400 opacity-80'
-              : 'bg-grad-brand hover:opacity-95 shadow-glow disabled:opacity-50'"
+              : 'bg-brand-600 hover:bg-brand-700 disabled:opacity-50'"
           >
             <span v-if="isLocked" class="flex items-center justify-center gap-2">
               <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
@@ -185,9 +171,9 @@
         </div>
 
         <!-- Locale + theme toggle -->
-        <div class="mt-8 flex justify-center items-center gap-4 text-sm border-t border-gray-100 dark:border-gray-700 pt-6">
+        <div class="mt-8 flex justify-center items-center gap-4 text-sm border-t border-gray-200 pt-6">
           <ThemeToggle />
-          <span class="text-gray-200 dark:text-gray-600">|</span>
+          <span class="text-gray-300">|</span>
           <button
             @click="setLocale('en')"
             :class="locale === 'en' ? 'text-red-600 font-semibold' : 'text-gray-400 hover:text-gray-600'"
@@ -202,20 +188,18 @@
         </div>
 
       </div>
-      </div>
     </div>
-
   </div>
 </template>
 
 <script setup lang="ts">
+import AppLogo from '@/components/ui/AppLogo.vue'
 import { ref, computed, onUnmounted } from 'vue'
 import { useRouter } from 'vue-router'
 import { useI18n } from 'vue-i18n'
 import { authApi } from '@/api'
 import { consumeRedirect } from '@/utils/postLoginRedirect'
 import ThemeToggle from '@/components/ui/ThemeToggle.vue'
-import AnimatedMapPanel from '@/components/ui/AnimatedMapPanel.vue'
 import { useAuthStore } from '@/stores/auth'
 
 const { t, locale } = useI18n()
