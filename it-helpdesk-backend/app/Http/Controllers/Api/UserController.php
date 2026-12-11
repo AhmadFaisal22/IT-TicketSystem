@@ -7,6 +7,7 @@ use App\Models\User;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Validation\Rules\Password;
 
 class UserController extends Controller
 {
@@ -100,7 +101,7 @@ class UserController extends Controller
         $data = $request->validate([
             'name'          => 'required|string|max:255',
             'email'         => 'required|email|unique:users,email',
-            'password'      => 'required|string|min:8',
+            'password'      => ['required', 'string', Password::defaults()],
             'role'          => 'required|in:admin,it_staff,user',
             'department_id' => 'nullable|exists:departments,id',
         ]);
@@ -125,7 +126,7 @@ class UserController extends Controller
         $data = $request->validate([
             'name'          => 'required|string|max:255',
             'email'         => 'required|email|unique:users,email,' . $user->id,
-            'password'      => 'nullable|string|min:8',
+            'password'      => ['nullable', 'string', Password::defaults()],
             'role'          => 'required|in:admin,it_staff,user',
             'department_id' => 'nullable|exists:departments,id',
         ]);

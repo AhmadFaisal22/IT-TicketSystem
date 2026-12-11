@@ -8,6 +8,7 @@ use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Password;
+use Illuminate\Validation\Rules\Password as PasswordRule;
 
 class ForgotPasswordController extends Controller
 {
@@ -29,7 +30,7 @@ class ForgotPasswordController extends Controller
         $data = $request->validate([
             'token'                 => 'required|string',
             'email'                 => 'required|email',
-            'password'              => ['required', 'string', 'min:8', 'confirmed', 'regex:/^\S+$/'],
+            'password'              => ['required', 'string', 'confirmed', 'regex:/^\S+$/', PasswordRule::defaults()],
             'password_confirmation' => 'required|string',
         ], [
             'password.regex' => 'Password must not contain spaces.',

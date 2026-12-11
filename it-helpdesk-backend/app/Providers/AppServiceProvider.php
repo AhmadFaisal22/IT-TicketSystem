@@ -8,6 +8,7 @@ use Illuminate\Mail\Markdown;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\ServiceProvider;
 use Illuminate\Support\Str;
+use Illuminate\Validation\Rules\Password;
 use Laravel\Sanctum\Sanctum;
 use SocialiteProviders\Manager\SocialiteWasCalled;
 
@@ -20,6 +21,16 @@ class AppServiceProvider extends ServiceProvider
         $this->app['events']->listen(SocialiteWasCalled::class, function ($event) {
             $event->extendSocialite('azure', \SocialiteProviders\Azure\Provider::class);
         });
+
+        // One password rule for every place a password is chosen: at least 8
+        // characters with letters, numbers, an uppercase letter and a symbol.
+        Password::defaults(fn () => Password::min(8)->letters()->numbers()->symbols()->rules([
+            function (string $attribute, mixed $value, \Closure $fail) {
+                if (!preg_match('/\p{Lu}/u', (string) $value)) {
+                    $fail('The :attribute field must contain at least one uppercase letter.');
+                }
+            },
+        ]));
 
         // Global API limit: per user when authenticated, per IP otherwise.
         // Auth routes add their own stricter named limiters below.

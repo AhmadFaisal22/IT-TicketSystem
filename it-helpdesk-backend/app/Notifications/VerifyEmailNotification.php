@@ -21,11 +21,11 @@ class VerifyEmailNotification extends Notification implements ShouldQueue
     public function toMail(mixed $notifiable): MailMessage
     {
         return (new MailMessage)
-            ->subject('Verify Your Email — IT HelpDesk')
+            ->subject('Finish Setting Up Your Account — IT HelpDesk')
             ->greeting('Hello ' . $notifiable->name . ',')
             ->line('Thanks for registering for the SEG Solar IT HelpDesk.')
-            ->line('Please confirm your email address to activate your account.')
-            ->action('Verify Email', $this->url)
+            ->line('Open the link below to confirm your email address and choose your password.')
+            ->action('Set Password', $this->url)
             ->line('This link expires in 60 minutes.')
             ->line('If you did not create an account, no action is required.');
     }

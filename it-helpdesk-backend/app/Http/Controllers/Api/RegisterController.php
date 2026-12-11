@@ -12,11 +12,24 @@ use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Str;
+use Illuminate\Validation\Rules\Password;
 
+/**
+ * Self-registration in two steps:
+ *   1. register()    — name, email, department. Creates a pending account
+ *                      with no password and emails a link.
+ *   2. verifyEmail() — the link's token plus the password the person chooses.
+ *
+ * The password is set in step 2 on purpose: only someone who can read the
+ * mailbox may decide it. If it were taken in step 1, anyone could sign up
+ * with a colleague's address and wait for them to click "verify".
+ */
 class RegisterController extends Controller
 {
     /** Verification links are valid for this many minutes. */
     private const TOKEN_TTL_MINUTES = 60;
+
+    private const INVALID_LINK = 'This verification link is invalid or has expired.';
 
     /** Email domains allowed to self-register, e.g. ['segsolar.com', 'helpdesk.local']. */
     private function allowedDomains(): array
@@ -40,7 +53,9 @@ class RegisterController extends Controller
     }
 
     /**
-     * Self-registration. Creates an unverified user and emails a verification link.
+     * Step 1. Creates (or refreshes) a pending account and emails the link.
+     * The answer is the same whether or not the address already has an
+     * account, so the form cannot be used to find out who is registered.
      */
     public function register(Request $request): JsonResponse
     {
@@ -50,63 +65,63 @@ class RegisterController extends Controller
 
         $data = $request->validate([
             'name'          => 'required|string|max:100',
-            'email'         => ['required', 'email', $endsWith, 'unique:users,email'],
-            'password'      => ['required', 'string', 'min:8', 'regex:/^\S+$/'],
+            'email'         => ['required', 'email', $endsWith],
             'department_id' => 'required|integer|exists:departments,id',
-        ], [
-            'password.regex' => 'Password must not contain spaces.',
         ]);
 
-        $user = User::create([
-            'name'          => $data['name'],
-            'email'         => $data['email'],
-            'password'      => $data['password'], // hashed via model cast
-            'role'          => 'user',
-            'department_id' => $data['department_id'],
-            'active'        => true,
-            'email_verified_at' => null,
-        ]);
+        $user = User::where('email', $data['email'])->first();
 
-        $this->sendVerificationLink($user);
+        if (!$user || is_null($user->email_verified_at)) {
+            $user ??= new User(['email' => $data['email'], 'role' => 'user', 'active' => true]);
+            $user->fill(['name' => $data['name'], 'department_id' => $data['department_id']]);
+            // Whatever password an earlier sign-up attempt left behind is dropped.
+            $user->forceFill(['password' => null, 'email_verified_at' => null])->save();
+
+            $this->sendVerificationLink($user);
+        }
 
         return response()->json([
-            'message' => 'Registration successful. Please check your email to verify your account.',
+            'message' => 'If this address can be registered, we have sent it a link to finish setting up the account.',
         ], 201);
     }
 
     /**
-     * Confirm an email-verification token issued by register().
+     * Step 2. Confirms the emailed token and sets the account's password.
      */
     public function verifyEmail(Request $request): JsonResponse
     {
         $request->merge(['email' => strtolower(trim((string) $request->input('email')))]);
 
         $data = $request->validate([
-            'token' => 'required|string',
-            'email' => 'required|email',
+            'token'    => 'required|string',
+            'email'    => 'required|email',
+            'password' => ['required', 'string', 'confirmed', 'regex:/^\S+$/', Password::defaults()],
+        ], [
+            'password.regex' => 'Password must not contain spaces.',
         ]);
 
         $user = User::where('email', $data['email'])->first();
-
-        if ($user && $user->email_verified_at) {
-            return response()->json(['message' => 'Email already verified. You can sign in.']);
-        }
-
         $record = DB::table('email_verification_tokens')->where('email', $data['email'])->first();
 
-        if (!$record || !Hash::check($data['token'], $record->token)) {
-            return response()->json(['message' => 'This verification link is invalid or has expired.'], 422);
+        // A verified account never passes through here again: its password
+        // can only change through sign-in or the reset-password flow.
+        if (!$user || $user->email_verified_at || !$record || !Hash::check($data['token'], $record->token)) {
+            return response()->json(['message' => self::INVALID_LINK], 422);
         }
 
         if (Carbon::parse($record->created_at)->addMinutes(self::TOKEN_TTL_MINUTES)->isPast()) {
             DB::table('email_verification_tokens')->where('email', $data['email'])->delete();
-            return response()->json(['message' => 'This verification link is invalid or has expired.'], 422);
+
+            return response()->json(['message' => self::INVALID_LINK], 422);
         }
 
-        $user->forceFill(['email_verified_at' => now()])->save();
+        $user->forceFill([
+            'password' => $data['password'], // hashed via model cast
+            'email_verified_at' => now(),
+        ])->save();
         DB::table('email_verification_tokens')->where('email', $data['email'])->delete();
 
-        return response()->json(['message' => 'Email verified successfully. You can now sign in.']);
+        return response()->json(['message' => 'Your account is ready. You can now sign in.']);
     }
 
     /**

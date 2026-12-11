@@ -1,5 +1,5 @@
 <template>
-  <div class="min-h-screen flex items-center justify-center bg-gray-50 p-4">
+  <div class="min-h-screen flex items-center justify-center bg-gray-100 p-4">
     <div class="w-full max-w-sm">
 
       <!-- Logo -->
@@ -9,23 +9,16 @@
       </div>
 
       <!-- Card -->
-      <div class="bg-white rounded-card shadow-soft border border-gray-100 p-8 text-center">
-
-        <!-- Verifying -->
-        <div v-if="state === 'verifying'">
-          <div class="w-12 h-12 border-4 border-brand-200 border-t-brand-600 rounded-full animate-spin mx-auto mb-4"></div>
-          <h2 class="text-xl font-semibold text-gray-800 mb-2">Verifying your email…</h2>
-          <p class="text-sm text-gray-500">This will only take a moment.</p>
-        </div>
+      <div class="pw-card p-8">
 
         <!-- Success -->
-        <div v-else-if="state === 'success'">
+        <div v-if="state === 'success'" class="text-center">
           <div class="w-16 h-16 bg-green-100 rounded-full flex items-center justify-center mx-auto mb-4">
             <svg class="w-8 h-8 text-green-600" fill="none" viewBox="0 0 24 24" stroke="currentColor">
               <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"/>
             </svg>
           </div>
-          <h2 class="text-xl font-semibold text-gray-800 mb-2">Email verified!</h2>
+          <h2 class="text-xl font-semibold text-gray-800 mb-2">Your account is ready</h2>
           <p class="text-sm text-gray-500 mb-6">{{ message }}</p>
           <router-link to="/login"
             class="block w-full text-center py-2.5 rounded-btn bg-brand-600 hover:bg-brand-700 text-sm font-semibold text-white transition">
@@ -33,19 +26,67 @@
           </router-link>
         </div>
 
-        <!-- Failure -->
-        <div v-else>
+        <!-- Link missing, expired or already used -->
+        <div v-else-if="state === 'failure'" class="text-center">
           <div class="w-16 h-16 bg-red-100 rounded-full flex items-center justify-center mx-auto mb-4">
             <svg class="w-8 h-8 text-red-600" fill="none" viewBox="0 0 24 24" stroke="currentColor">
               <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/>
             </svg>
           </div>
-          <h2 class="text-xl font-semibold text-gray-800 mb-2">Verification failed</h2>
+          <h2 class="text-xl font-semibold text-gray-800 mb-2">This link can't be used</h2>
           <p class="text-sm text-gray-500 mb-6">{{ message }}</p>
           <router-link to="/register"
             class="block w-full text-center py-2.5 rounded-btn bg-brand-600 hover:bg-brand-700 text-sm font-semibold text-white transition">
             Register again
           </router-link>
+        </div>
+
+        <!-- Choose a password -->
+        <div v-else>
+          <div class="mb-6">
+            <h2 class="text-xl font-semibold text-gray-800">Choose your password</h2>
+            <p class="text-sm text-gray-500 mt-1">
+              This finishes setting up the account for <span class="font-medium">{{ email }}</span>.
+            </p>
+          </div>
+
+          <form @submit.prevent="submit" class="space-y-4">
+            <div>
+              <label for="password" class="block text-sm font-medium text-gray-700 mb-1.5">Password</label>
+              <div class="relative">
+                <input id="password" v-model="password" :type="showPassword ? 'text' : 'password'" required
+                  :minlength="PASSWORD_MIN_LENGTH" autocomplete="new-password" autofocus
+                  class="w-full px-4 py-2.5 pr-12 border border-gray-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-brand-500 focus:border-transparent transition"
+                  :class="fieldError('password') ? 'border-red-400 bg-red-50' : ''" />
+                <button type="button" @click="showPassword = !showPassword"
+                  :title="showPassword ? 'Hide password' : 'Show password'"
+                  class="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600">
+                  <EyeSlashIcon v-if="showPassword" class="w-5 h-5" />
+                  <EyeIcon v-else class="w-5 h-5" />
+                </button>
+              </div>
+              <p class="text-xs mt-1.5" :class="fieldError('password') ? 'text-red-600' : 'text-gray-400'">
+                {{ fieldError('password') || PASSWORD_HINT }}
+              </p>
+            </div>
+
+            <div>
+              <label for="password_confirmation" class="block text-sm font-medium text-gray-700 mb-1.5">Confirm password</label>
+              <input id="password_confirmation" v-model="passwordConfirmation" :type="showPassword ? 'text' : 'password'" required
+                autocomplete="new-password"
+                class="w-full px-4 py-2.5 border border-gray-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-brand-500 focus:border-transparent transition" />
+            </div>
+
+            <p v-if="genericError" class="text-xs text-red-600 bg-red-50 border border-red-200 rounded-lg px-3 py-2">
+              {{ genericError }}
+            </p>
+
+            <button type="submit" :disabled="loading"
+              class="w-full py-2.5 bg-red-600 text-white rounded-lg text-sm font-semibold hover:bg-red-700 disabled:opacity-50 transition flex items-center justify-center gap-2">
+              <div v-if="loading" class="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin"></div>
+              {{ loading ? 'Saving…' : 'Set password' }}
+            </button>
+          </form>
         </div>
       </div>
     </div>
@@ -53,33 +94,72 @@
 </template>
 
 <script setup lang="ts">
+import AppLogo from '@/components/ui/AppLogo.vue'
 import { ref, onMounted } from 'vue'
 import { useRoute } from 'vue-router'
+import { EyeIcon, EyeSlashIcon } from '@heroicons/vue/24/outline'
 import { authApi } from '@/api'
-import AppLogo from '@/components/ui/AppLogo.vue'
+import { PASSWORD_HINT, PASSWORD_MIN_LENGTH, passwordProblem } from '@/utils/passwordPolicy'
 
 const route = useRoute()
 
-const state   = ref<'verifying' | 'success' | 'failure'>('verifying')
+const state   = ref<'form' | 'success' | 'failure'>('form')
 const message = ref('')
+const token   = ref('')
+const email   = ref('')
 
-onMounted(async () => {
-  const token = (route.query.token as string) ?? ''
-  const email = (route.query.email as string) ?? ''
+const password             = ref('')
+const passwordConfirmation = ref('')
+const showPassword         = ref(false)
+const loading              = ref(false)
+const errors               = ref<Record<string, string[]>>({})
+const genericError         = ref('')
 
-  if (!token || !email) {
+onMounted(() => {
+  token.value = (route.query.token as string) ?? ''
+  email.value = (route.query.email as string) ?? ''
+
+  if (!token.value || !email.value) {
     state.value = 'failure'
-    message.value = 'This verification link is missing required parameters.'
+    message.value = 'This link is missing required parameters.'
+  }
+})
+
+function fieldError(field: string): string {
+  return errors.value[field]?.[0] ?? ''
+}
+
+async function submit() {
+  errors.value = {}
+  genericError.value = ''
+
+  const problem = passwordProblem(password.value)
+  if (problem) {
+    errors.value = { password: [problem] }
+    return
+  }
+  if (password.value !== passwordConfirmation.value) {
+    errors.value = { password: ['The two passwords do not match.'] }
     return
   }
 
+  loading.value = true
   try {
-    const { data } = await authApi.verifyEmail(token, email)
+    await authApi.verifyEmail(token.value, email.value, password.value, passwordConfirmation.value)
     state.value = 'success'
-    message.value = data?.message || 'You can now sign in.'
+    message.value = 'You can now sign in with your new password.'
   } catch (e: any) {
-    state.value = 'failure'
-    message.value = e?.response?.data?.message || 'This verification link is invalid or has expired.'
+    const data = e?.response?.data
+    if (e?.response?.status === 422 && data?.errors) {
+      errors.value = data.errors
+    } else if (e?.response?.status === 422) {
+      state.value = 'failure'
+      message.value = data?.message || 'This link is invalid or has expired.'
+    } else {
+      genericError.value = data?.message || 'Something went wrong. Please try again.'
+    }
+  } finally {
+    loading.value = false
   }
-})
+}
 </script>
