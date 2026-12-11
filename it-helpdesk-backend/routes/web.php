@@ -2,6 +2,5 @@
 
 use Illuminate\Support\Facades\Route;
 
-Route::get('/', function () {
-    return view('welcome');
-});
+// API-only backend: the SPA is served by nginx, so this is just a liveness response.
+Route::get('/', fn () => response()->json(['status' => 'ok']));
