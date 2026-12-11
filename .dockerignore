@@ -1,0 +1,16 @@
+# Keep version history, local data and build output out of the Docker build
+# context (and therefore out of the images).
+.git
+.github
+.claude
+.agents
+docs
+.env.docker
+**/node_modules
+it-helpdesk-frontend/dist
+it-helpdesk-backend/vendor
+it-helpdesk-backend/composer.phar
+it-helpdesk-backend/database/*.sqlite*
+it-helpdesk-backend/storage/logs/*.log
+it-helpdesk-backend/storage/app/private/*
+!it-helpdesk-backend/storage/app/private/.gitignore

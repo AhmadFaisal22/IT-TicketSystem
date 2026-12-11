@@ -5,9 +5,11 @@ services:
     image: postgres:14-alpine
     restart: unless-stopped
     ports:
-      # Exposed for LAN DB clients (pgAdmin/DBeaver). Change to
-      # "127.0.0.1:5432:5432" if no one connects from other machines.
-      - "5432:5432"
+      # Bound to the server itself only — the app reaches the DB over the
+      # internal Docker network, so nothing else needs this port. To reach it
+      # from another machine use an SSH tunnel, or (LAN only, never while the
+      # host is internet-facing) set DB_BIND=0.0.0.0 in .env.
+      - "${DB_BIND:-127.0.0.1}:5432:5432"
     environment:
       POSTGRES_DB:       ${DB_DATABASE:-it_helpdesk}
       POSTGRES_USER:     ${DB_USERNAME:-helpdesk}
@@ -68,9 +70,9 @@ services:
       dockerfile: docker/Dockerfile.nginx
     restart: unless-stopped
     ports:
-      - "8088:80"       # Synology: access via http://NAS-IP:8088
-    volumes:
-      - backend_storage:/var/www/backend/storage/app/public:ro
+      - "8088:80"       # access via http://SERVER-IP:8088
+    # No storage volume here on purpose: every upload is private and is
+    # served through the authenticated API, never as a static file.
     depends_on:
       - app
 

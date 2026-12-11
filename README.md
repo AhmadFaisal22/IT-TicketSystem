@@ -95,14 +95,13 @@ php artisan tinker
 3. [Project Structure](#project-structure)
 4. [Database Schema](#database-schema)
 5. [Ticket Lifecycle](#ticket-lifecycle)
-6. [Approval Chain Flow](#approval-chain-flow)
-7. [API Reference](#api-reference)
-8. [Quick Start (Local)](#quick-start-local)
-9. [Environment Variables](#environment-variables)
-10. [Email Setup (Office 365)](#email-setup-office-365)
-11. [OAuth Setup](#oauth-setup)
-12. [Role Permissions](#role-permissions)
-13. [Production Deployment](#production-deployment)
+6. [API Reference](#api-reference)
+7. [Quick Start (Local)](#quick-start-local)
+8. [Environment Variables](#environment-variables)
+9. [Email Setup (Office 365)](#email-setup-office-365)
+10. [OAuth Setup](#oauth-setup)
+11. [Role Permissions](#role-permissions)
+12. [Production Deployment](#production-deployment)
 
 ---
 
@@ -115,10 +114,9 @@ php artisan tinker
 | **Self-Registration** | Email/password sign-up with email-verification code, scoped to a department |
 | **Bilingual** | EN / 中文 toggle per user, persisted to DB |
 | **Ticket Workflow** | Open → In Progress → Pending → Resolved → Closed |
-| **Approval Chain** | Department-level multi-step approval before ticket reaches IT |
 | **SLA Tracking** | Per-department & per-priority response/resolution deadlines |
 | **Department Chat** | Threaded comments with IT-internal notes (hidden from end users) |
-| **Notifications** | In-app bell + email on ticket events (create, assign, comment, approve/reject) |
+| **Notifications** | In-app bell + email on ticket events (create, assign, comment, status change) |
 | **Inventory / Asset Management** | Track IT assets (tag, category, status, assignment, warranty, cost); CSV import/export; per-asset history + attachments |
 | **My Tasks Board** | Kanban of tickets assigned to you with drag-and-drop status changes (IT staff & admins) |
 | **Attachments** | Image / PDF uploads on tickets and assets (private disk, authorized download) |
@@ -150,8 +148,6 @@ IT-TicketSystem/
 │   │   │   ├── RegisterController.php      # Self-registration + email verification
 │   │   │   ├── ForgotPasswordController.php # Forgot + reset password
 │   │   │   ├── TicketController.php        # Ticket CRUD + status/assign
-│   │   │   ├── TicketApprovalController.php # Approve / reject tickets
-│   │   │   ├── ApprovalLevelController.php  # Admin: manage approval chains
 │   │   │   ├── CommentController.php        # Ticket comments
 │   │   │   ├── AssetController.php          # Inventory CRUD + assign/status/import/export
 │   │   │   ├── AssetOptionController.php    # Asset categories & locations
@@ -164,9 +160,7 @@ IT-TicketSystem/
 │   │   ├── Models/
 │   │   │   ├── User.php
 │   │   │   ├── Ticket.php
-│   │   │   ├── TicketApproval.php
 │   │   │   ├── TicketHistory.php
-│   │   │   ├── ApprovalLevel.php
 │   │   │   ├── Comment.php
 │   │   │   ├── Attachment.php           # Polymorphic (tickets + assets)
 │   │   │   ├── Asset.php
@@ -181,10 +175,7 @@ IT-TicketSystem/
 │   │   │   ├── TicketCreated.php
 │   │   │   ├── TicketAssigned.php
 │   │   │   ├── TicketStatusChanged.php
-│   │   │   ├── NewComment.php
-│   │   │   ├── TicketApprovalRequested.php
-│   │   │   ├── TicketApproved.php
-│   │   │   └── TicketRejected.php
+│   │   │   └── NewComment.php
 │   │   └── Policies/
 │   │       └── TicketPolicy.php
 │   ├── database/
@@ -217,7 +208,7 @@ IT-TicketSystem/
             │   ├── MyTasksView.vue         # Kanban of tickets assigned to me
             │   ├── CreateTicketView.vue
             │   ├── EditTicketView.vue
-            │   └── TicketDetailView.vue    # Includes approval card
+            │   └── TicketDetailView.vue
             ├── assets/
             │   ├── AssetsView.vue
             │   ├── CreateAssetView.vue
@@ -227,7 +218,6 @@ IT-TicketSystem/
             │   ├── UsersView.vue
             │   ├── DepartmentsView.vue
             │   ├── SlaView.vue
-            │   ├── ApprovalLevelsView.vue  # JIRA-style approval chain builder
             │   └── AssetOptionsView.vue    # Asset categories & locations
             └── dashboard/
                 └── DashboardView.vue
@@ -272,8 +262,7 @@ IT-TicketSystem/
 │ title            │ varchar                                       │
 │ description      │ text                                          │
 │ status           │ enum: open | in_progress | pending |          │
-│                  │       pending_approval | resolved |           │
-│                  │       closed | rejected                       │
+│                  │       resolved | closed                       │
 │ priority         │ enum: low | medium | high | critical          │
 │ category         │ varchar nullable                              │
 │ subcategory      │ varchar nullable                              │
@@ -288,34 +277,6 @@ IT-TicketSystem/
 │ closed_at        │ timestamp nullable                            │
 │ sla_response_breached    │ boolean default false                 │
 │ sla_resolution_breached  │ boolean default false                 │
-│ created_at       │ timestamp                                     │
-└──────────────────┴──────────────────────────────────────────────┘
-
-┌─────────────────────────────────────────────────────────────────┐
-│                      approval_levels                             │
-│         (admin-configured approval chains per department)        │
-├──────────────────┬──────────────────────────────────────────────┤
-│ id               │ bigint PK                                     │
-│ department_id    │ FK → departments.id                           │
-│ name             │ varchar  (e.g. "Department Head Approval")    │
-│ approver_id      │ FK → users.id                                 │
-│ level_order      │ integer  (1 = first in chain)                 │
-│ is_active        │ boolean  (inactive = skipped)                 │
-│ created_at       │ timestamp                                     │
-└──────────────────┴──────────────────────────────────────────────┘
-
-┌─────────────────────────────────────────────────────────────────┐
-│                      ticket_approvals                            │
-│          (one row per approval step, per ticket)                 │
-├──────────────────┬──────────────────────────────────────────────┤
-│ id               │ bigint PK                                     │
-│ ticket_id        │ FK → tickets.id                               │
-│ approver_id      │ FK → users.id                                 │
-│ level_order      │ integer                                       │
-│ status           │ enum: pending | approved | rejected |         │
-│                  │       cancelled                               │
-│ notes            │ text nullable                                 │
-│ acted_at         │ timestamp nullable                            │
 │ created_at       │ timestamp                                     │
 └──────────────────┴──────────────────────────────────────────────┘
 
@@ -433,36 +394,9 @@ IT-TicketSystem/
 ## Ticket Lifecycle
 
 ```
-                         ┌─────────────────────┐
-                         │   User submits ticket│
-                         └──────────┬──────────┘
-                                    │
-                    ┌───────────────▼───────────────┐
-                    │ Department has approval levels?│
-                    └──────┬────────────────┬───────┘
-                           │ YES            │ NO
-                           ▼                ▼
-                  ┌──────────────┐   ┌──────────────┐
-                  │pending_appro-│   │     open     │
-                  │    val       │   │  (IT queue)  │
-                  └──────┬───────┘   └──────┬───────┘
-                         │                  │
-          ┌──────────────▼──────┐           │
-          │ Approver 1 reviews  │           │
-          └──────┬──────────────┘           │
-                 │                          │
-        ┌────────▼────────┐                 │
-        │ Approved?       │                 │
-        └──┬───────────┬──┘                 │
-           │ YES       │ NO                 │
-           ▼           ▼                    │
-    Next level?   ┌─────────┐              │
-    ┌──┴────┐     │rejected │              │
-    │YES│NO │     └─────────┘              │
-    ▼   ▼   │                              │
- loop  open─┘                              │
-           │                               │
-           └───────────────────────────────┘
+                ┌─────────────────────┐
+                │ User submits ticket │
+                └──────────┬──────────┘
                            │
                     ┌──────▼──────┐
                     │   open      │  ← IT staff sees it
@@ -489,44 +423,11 @@ IT-TicketSystem/
 
 | Status | Who Can Set | Meaning |
 |--------|-------------|---------|
-| `open` | System (auto on create / after approval) | Ticket is in IT queue, waiting to be picked up |
+| `open` | System (auto on create) | Ticket is in IT queue, waiting to be picked up |
 | `in_progress` | IT Staff | IT is actively working on it |
 | `pending` | IT Staff | Waiting for user response / external action |
-| `pending_approval` | System (auto on create if dept has levels) | Waiting for dept approval chain |
 | `resolved` | IT Staff | Issue resolved, awaiting closure |
 | `closed` | IT Staff / Admin | Ticket closed |
-| `rejected` | Approver (during approval chain) | Ticket was rejected at approval stage |
-
----
-
-## Approval Chain Flow
-
-The admin configures approval levels per department in **Admin → Approval Levels**.
-
-```
-Department: Finance
-─────────────────────────────────────────────────────────────────
- Submitter  →  [Step 1: Dept Head]  →  [Step 2: Finance Manager]  →  IT Staff
-              Ahmad (approver_id=5)     Budi (approver_id=8)
-
-ticket_approvals rows created when ticket is submitted:
-  { ticket_id: 42, approver_id: 5, level_order: 1, status: 'pending' }
-  { ticket_id: 42, approver_id: 8, level_order: 2, status: 'pending' }
-
-Sequence:
-  1. Ticket created → status = 'pending_approval'
-     → email sent to Ahmad (level 1)
-  2. Ahmad approves → level 1 row: status = 'approved'
-     → email sent to Budi (level 2)
-  3. Budi approves → level 2 row: status = 'approved'
-     → ticket status = 'open' → email sent to IT team
-  4. If any approver rejects → ticket status = 'rejected'
-     → all remaining approvals = 'cancelled'
-     → email sent to submitter
-
-If department has NO approval levels:
-  → ticket status = 'open' immediately → IT is notified
-```
 
 ---
 
@@ -560,13 +461,11 @@ PATCH /api/auth/locale     [auth]     Update UI language (en/zh)
 ```
 GET    /api/tickets            [auth]  List tickets (paginated, filterable)
 POST   /api/tickets            [auth]  Create ticket (multipart: supports attachments)
-GET    /api/tickets/:id        [auth]  Detail + comments + history + approvals + attachments
+GET    /api/tickets/:id        [auth]  Detail + comments + history + attachments
 PUT    /api/tickets/:id        [auth]  Update ticket (title/description/priority/category)
 DELETE /api/tickets/:id        [admin] Delete ticket
 PATCH  /api/tickets/:id/status [auth]  Change status (IT staff)
 PATCH  /api/tickets/:id/assign [auth]  Assign to IT staff
-POST   /api/tickets/:id/approve [auth] Approve current approval step
-POST   /api/tickets/:id/reject  [auth] Reject current approval step
 ```
 
 Query params for `GET /api/tickets`:
@@ -601,12 +500,6 @@ DELETE /api/departments/:id        [admin]  Delete
 GET  /api/sla-policies             [auth]   List SLA policies
 POST /api/sla-policies             [admin]  Create
 DELETE /api/sla-policies/:id       [admin]  Delete
-
-GET    /api/approval-levels        [admin]  List all approval levels
-POST   /api/approval-levels        [admin]  Create level
-PUT    /api/approval-levels/:id    [admin]  Update level
-DELETE /api/approval-levels/:id    [admin]  Delete level
-POST   /api/approval-levels/reorder [admin] Reorder levels
 ```
 
 ### Inventory (Assets)
@@ -847,11 +740,9 @@ MAIL_MAILER=log   # Emails written to storage/logs/laravel.log
 | Change ticket status | ❌ | ✅ | ✅ |
 | Assign ticket to IT staff | ❌ | ✅ | ✅ |
 | Write internal notes | ❌ | ✅ | ✅ |
-| Approve / reject (as approver) | ✅ | ✅ | ✅ |
 | Manage users | ❌ | ❌ | ✅ |
 | Manage departments | ❌ | ❌ | ✅ |
 | Manage SLA policies | ❌ | ❌ | ✅ |
-| Manage approval levels | ❌ | ❌ | ✅ |
 | View / manage inventory (assets) | ❌ | ✅ | ✅ |
 | Manage asset categories / locations | ❌ | ❌ | ✅ |
 | View "My Tasks" board | ❌ | ✅ | ✅ |
@@ -947,7 +838,7 @@ redirect_stderr=true
 stdout_logfile=/var/log/supervisor/it-helpdesk-worker.log
 ```
 
-### Docker (Synology NAS)
+### Docker
 
 ```bash
 # At repo root
