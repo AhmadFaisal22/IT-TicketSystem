@@ -115,7 +115,7 @@ class AssetController extends Controller
 
     public function import(Request $request): JsonResponse
     {
-        $request->validate(['file' => 'required|file|mimes:xlsx,xls,csv']);
+        $request->validate(['file' => 'required|file|mimes:xlsx,xls,csv|max:5120']);
 
         $import = new AssetsImport();
         Excel::import($import, $request->file('file'));
@@ -177,7 +177,7 @@ class AssetController extends Controller
             'department_id'   => 'nullable|exists:departments,id',
             'location'        => 'nullable|exists:asset_locations,name',
             'purchase_cost'   => 'nullable|numeric|min:0',
-            'purchase_link'   => 'nullable|string|max:2048',
+            'purchase_link'   => 'nullable|url:http,https|max:2048',
             'warranty_expiry' => 'nullable|date',
             'notes'           => 'nullable|string|max:10000',
         ]);
@@ -234,7 +234,7 @@ class AssetController extends Controller
             'location'        => 'nullable|exists:asset_locations,name',
             'assign_date'     => 'nullable|date',
             'purchase_cost'   => 'nullable|numeric|min:0',
-            'purchase_link'   => 'nullable|string|max:2048',
+            'purchase_link'   => 'nullable|url:http,https|max:2048',
             'warranty_expiry' => 'nullable|date',
             'notes'           => 'nullable|string|max:10000',
         ]);
@@ -264,7 +264,7 @@ class AssetController extends Controller
             'location'        => 'nullable|exists:asset_locations,name',
             'assign_date'     => 'nullable|date',
             'purchase_cost'   => 'nullable|numeric|min:0',
-            'purchase_link'   => 'nullable|string|max:2048',
+            'purchase_link'   => 'nullable|url:http,https|max:2048',
             'warranty_expiry' => 'nullable|date',
             'notes'           => 'nullable|string|max:10000',
         ]);

@@ -5,13 +5,15 @@ namespace App\Models;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\MorphTo;
-use Illuminate\Support\Facades\Storage;
 
 class Attachment extends Model
 {
     protected $fillable = ['user_id', 'filename', 'original_name', 'mime_type', 'size', 'path'];
 
     protected $appends = ['url'];
+
+    /** Storage location is internal; clients download through `url`. */
+    protected $hidden = ['path', 'filename'];
 
     public function attachable(): MorphTo
     {

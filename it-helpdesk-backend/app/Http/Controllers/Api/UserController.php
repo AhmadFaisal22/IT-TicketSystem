@@ -83,23 +83,15 @@ class UserController extends Controller
         return response()->json($users->values());
     }
 
-    public function updateRole(Request $request, User $user): JsonResponse
-    {
-        $data = $request->validate(['role' => 'required|in:admin,it_staff,user']);
-        $user->update($data);
-        return response()->json($user);
-    }
-
-    public function updateDepartment(Request $request, User $user): JsonResponse
-    {
-        $data = $request->validate(['department_id' => 'nullable|exists:departments,id']);
-        $user->update($data);
-        return response()->json($user->load('department'));
-    }
-
     public function toggleActive(Request $request, User $user): JsonResponse
     {
         $user->update(['active' => !$user->active]);
+
+        if (!$user->active) {
+            // End every session now rather than when the tokens expire.
+            $user->tokens()->delete();
+        }
+
         return response()->json($user);
     }
 
@@ -113,15 +105,17 @@ class UserController extends Controller
             'department_id' => 'nullable|exists:departments,id',
         ]);
 
-        $user = User::create([
+        $user = new User([
             'name'          => $data['name'],
             'email'         => $data['email'],
             'password'      => Hash::make($data['password']),
             'role'          => $data['role'],
             'department_id' => $data['department_id'] ?? null,
             'active'        => true,
-            'email_verified_at' => now(), // admin-created accounts are trusted, no self-verification needed
         ]);
+        // Admin-created accounts are trusted, so no self-verification step.
+        // email_verified_at is not mass-assignable and has to be set explicitly.
+        $user->forceFill(['email_verified_at' => now()])->save();
 
         return response()->json($user->load('department'), 201);
     }
@@ -148,6 +142,12 @@ class UserController extends Controller
         }
 
         $user->update($updateData);
+
+        if (!empty($data['password'])) {
+            // Whoever knew the old password must not keep a working session.
+            $user->tokens()->delete();
+        }
+
         return response()->json($user->load('department'));
     }
 

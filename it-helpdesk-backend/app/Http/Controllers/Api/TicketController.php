@@ -178,7 +178,14 @@ class TicketController extends Controller
 
                 $query->with(['user', 'attachments']);
             },
-            'histories.user',
+            'histories' => function ($query) use ($request) {
+                if (!$request->user()->isItStaff()) {
+                    // Internal notes must not show up in the requester's timeline.
+                    $query->where(fn ($q) => $q->whereNull('field')->orWhere('field', '!=', 'internal'));
+                }
+
+                $query->with('user');
+            },
             'attachments',
         ];
 

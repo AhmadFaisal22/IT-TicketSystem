@@ -1,0 +1,155 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Models\User;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Auth;
+use Laravel\Sanctum\Sanctum;
+use Tests\TestCase;
+
+class AuthHardeningTest extends TestCase
+{
+    use RefreshDatabase;
+
+    private function verifiedUser(array $attributes = []): User
+    {
+        return User::factory()->create(['email_verified_at' => now()] + $attributes);
+    }
+
+    private function attemptLogin(string $email, string $password = 'wrong-password')
+    {
+        return $this->postJson('/api/auth/login', ['email' => $email, 'password' => $password]);
+    }
+
+    // ── Rate limiting ──────────────────────────────────────────────────────
+
+    public function test_failed_logins_for_one_account_do_not_lock_out_other_accounts_on_the_same_ip(): void
+    {
+        $victim = $this->verifiedUser();
+        $other = $this->verifiedUser();
+
+        for ($i = 0; $i < 5; $i++) {
+            $this->attemptLogin($victim->email)->assertStatus(401);
+        }
+        $this->attemptLogin($victim->email)->assertStatus(429);
+
+        $this->attemptLogin($other->email, 'password')->assertOk();
+    }
+
+    public function test_login_limit_ignores_email_letter_case(): void
+    {
+        $victim = $this->verifiedUser(['email' => 'victim@example.com']);
+
+        for ($i = 0; $i < 5; $i++) {
+            $this->attemptLogin($victim->email)->assertStatus(401);
+        }
+
+        $this->attemptLogin('VICTIM@example.com')->assertStatus(429);
+    }
+
+    public function test_one_ip_cannot_try_unlimited_accounts(): void
+    {
+        for ($i = 0; $i < 30; $i++) {
+            $this->attemptLogin("nobody{$i}@example.com")->assertStatus(401);
+        }
+
+        $this->attemptLogin('nobody-final@example.com')->assertStatus(429);
+    }
+
+    public function test_failed_logins_do_not_use_up_the_password_reset_allowance(): void
+    {
+        $user = $this->verifiedUser();
+
+        for ($i = 0; $i < 5; $i++) {
+            $this->attemptLogin($user->email)->assertStatus(401);
+        }
+
+        $this->postJson('/api/auth/forgot-password', ['email' => $user->email])->assertOk();
+    }
+
+    // ── Token revocation ───────────────────────────────────────────────────
+
+    public function test_a_deactivated_users_existing_token_stops_working(): void
+    {
+        $user = $this->verifiedUser();
+        $token = $user->createToken('session')->plainTextToken;
+
+        $user->forceFill(['active' => false])->save();
+
+        $this->withHeader('Authorization', "Bearer {$token}")
+            ->getJson('/api/auth/me')
+            ->assertStatus(401);
+    }
+
+    public function test_deactivating_a_user_deletes_their_tokens(): void
+    {
+        $user = $this->verifiedUser();
+        $user->createToken('session');
+        Sanctum::actingAs($this->verifiedUser(['role' => 'admin']));
+
+        $this->patchJson("/api/users/{$user->id}/toggle-active")->assertOk();
+
+        $this->assertFalse($user->fresh()->active);
+        $this->assertSame(0, $user->tokens()->count());
+    }
+
+    public function test_admin_password_change_signs_the_user_out_everywhere(): void
+    {
+        $user = $this->verifiedUser(['role' => 'user']);
+        $user->createToken('session');
+        Sanctum::actingAs($this->verifiedUser(['role' => 'admin']));
+
+        $this->putJson("/api/users/{$user->id}", [
+            'name' => $user->name, 'email' => $user->email, 'role' => 'user',
+        ])->assertOk();
+        $this->assertSame(1, $user->tokens()->count(), 'an edit without a password change keeps sessions');
+
+        $this->putJson("/api/users/{$user->id}", [
+            'name' => $user->name, 'email' => $user->email, 'role' => 'user', 'password' => 'A-new-passphrase-7',
+        ])->assertOk();
+        $this->assertSame(0, $user->tokens()->count());
+    }
+
+    // ── Account creation / reset ───────────────────────────────────────────
+
+    public function test_admin_created_user_can_sign_in_without_email_verification(): void
+    {
+        Sanctum::actingAs($this->verifiedUser(['role' => 'admin']));
+
+        $this->postJson('/api/users', [
+            'name' => 'New Hire', 'email' => 'new.hire@example.com',
+            'password' => 'First-day-passphrase-7', 'role' => 'user',
+        ])->assertCreated();
+
+        $this->assertNotNull(User::where('email', 'new.hire@example.com')->first()->email_verified_at);
+
+        Auth::forgetGuards();
+        $this->attemptLogin('new.hire@example.com', 'First-day-passphrase-7')->assertOk();
+    }
+
+    public function test_password_reset_does_not_reveal_whether_an_email_is_registered(): void
+    {
+        $user = $this->verifiedUser();
+        $payload = ['token' => 'not-a-real-token', 'password' => 'New-passphrase-1', 'password_confirmation' => 'New-passphrase-1'];
+
+        $known = $this->postJson('/api/auth/reset-password', $payload + ['email' => $user->email]);
+        $unknown = $this->postJson('/api/auth/reset-password', $payload + ['email' => 'nobody@example.com']);
+
+        $known->assertStatus(422);
+        $unknown->assertStatus(422);
+        $this->assertSame($known->json('message'), $unknown->json('message'));
+    }
+
+    // ── SSO ────────────────────────────────────────────────────────────────
+
+    public function test_sso_endpoints_do_not_exist_when_the_provider_is_not_configured(): void
+    {
+        config(['services.google.client_id' => null, 'services.azure.client_id' => null]);
+
+        $this->getJson('/api/auth/redirect/google')->assertNotFound();
+        $this->getJson('/api/auth/callback/google?code=abc')->assertNotFound();
+        $this->getJson('/api/auth/redirect/microsoft')->assertNotFound();
+        $this->getJson('/api/auth/callback/microsoft?code=abc')->assertNotFound();
+    }
+}

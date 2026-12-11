@@ -18,16 +18,16 @@ use Illuminate\Support\Facades\Route;
 
 // OAuth + password login
 Route::prefix('auth')->group(function () {
-    Route::post('login', [AuthController::class, 'login'])->middleware('throttle:5,1');
-    Route::post('forgot-password', [ForgotPasswordController::class, 'sendResetLink'])->middleware('throttle:5,1');
-    Route::post('reset-password', [ForgotPasswordController::class, 'resetPassword'])->middleware('throttle:5,1');
-    Route::post('register', [RegisterController::class, 'register'])->middleware('throttle:5,1');
-    Route::post('verify-email', [RegisterController::class, 'verifyEmail'])->middleware('throttle:6,1');
+    Route::post('login', [AuthController::class, 'login'])->middleware('throttle:login');
+    Route::post('forgot-password', [ForgotPasswordController::class, 'sendResetLink'])->middleware('throttle:password-reset');
+    Route::post('reset-password', [ForgotPasswordController::class, 'resetPassword'])->middleware('throttle:password-reset');
+    Route::post('register', [RegisterController::class, 'register'])->middleware('throttle:register');
+    Route::post('verify-email', [RegisterController::class, 'verifyEmail'])->middleware('throttle:verify-email');
     Route::get('register/departments', [RegisterController::class, 'departments']);
-    Route::get('redirect/google', [AuthController::class, 'redirectToGoogle']);
-    Route::get('redirect/microsoft', [AuthController::class, 'redirectToMicrosoft']);
-    Route::get('callback/google', [AuthController::class, 'handleGoogleCallback'])->middleware('throttle:10,1');
-    Route::get('callback/microsoft', [AuthController::class, 'handleMicrosoftCallback'])->middleware('throttle:10,1');
+    Route::get('redirect/google', [AuthController::class, 'redirectToGoogle'])->middleware('throttle:sso');
+    Route::get('redirect/microsoft', [AuthController::class, 'redirectToMicrosoft'])->middleware('throttle:sso');
+    Route::get('callback/google', [AuthController::class, 'handleGoogleCallback'])->middleware('throttle:sso');
+    Route::get('callback/microsoft', [AuthController::class, 'handleMicrosoftCallback'])->middleware('throttle:sso');
 
     Route::middleware('auth:sanctum')->group(function () {
         Route::get('me', [AuthController::class, 'me']);
@@ -106,8 +106,6 @@ Route::middleware('auth:sanctum')->group(function () {
         Route::post('users', [UserController::class, 'store']);
         Route::put('users/{user}', [UserController::class, 'update']);
         Route::delete('users/{user}', [UserController::class, 'destroy']);
-        Route::patch('users/{user}/role', [UserController::class, 'updateRole']);
-        Route::patch('users/{user}/department', [UserController::class, 'updateDepartment']);
         Route::patch('users/{user}/toggle-active', [UserController::class, 'toggleActive']);
     });
 

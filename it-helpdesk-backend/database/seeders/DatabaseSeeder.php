@@ -6,10 +6,18 @@ use App\Models\Department;
 use App\Models\SlaPolicy;
 use App\Models\User;
 use Illuminate\Database\Seeder;
-use Illuminate\Support\Facades\Hash;
 
 class DatabaseSeeder extends Seeder
 {
+    /** Demo accounts (email => role). Created in local/testing environments only. */
+    public const DEMO_ACCOUNTS = [
+        'admin@helpdesk.local' => 'admin',
+        'staff@helpdesk.local' => 'it_staff',
+    ];
+
+    /** Shared, publicly known demo password. See helpdesk:secure-demo-accounts. */
+    public const DEMO_PASSWORD = 'password';
+
     public function run(): void
     {
         // Departments
@@ -43,35 +51,39 @@ class DatabaseSeeder extends Seeder
             );
         }
 
-        // Admin user (password login for bootstrapping — OAuth will be used in production)
-        User::firstOrCreate(
-            ['email' => 'admin@helpdesk.local'],
-            [
-                'name'          => 'Admin User',
-                'password'      => Hash::make('password'),
-                'role'          => 'admin',
+        if (app()->environment('local', 'testing')) {
+            $this->seedDemoData($itDept);
+        } else {
+            $this->command?->warn('Demo accounts and sample assets were skipped (not a local environment).');
+            $this->command?->line('Create the first administrator with: php artisan helpdesk:create-admin');
+        }
+    }
+
+    /**
+     * Demo sign-ins and sample assets for local development only. The password
+     * is public knowledge (it is in this file), so these must never exist on a
+     * server other people can reach.
+     */
+    private function seedDemoData(?Department $itDept): void
+    {
+        foreach (self::DEMO_ACCOUNTS as $email => $role) {
+            if (User::where('email', $email)->exists()) {
+                continue;
+            }
+
+            $user = new User([
+                'name'          => $role === 'admin' ? 'Admin User' : 'IT Staff',
+                'email'         => $email,
+                'password'      => self::DEMO_PASSWORD, // hashed by the model cast
+                'role'          => $role,
                 'department_id' => $itDept?->id,
                 'locale'        => 'en',
                 'active'        => true,
-                'email_verified_at' => now(),
-            ]
-        );
+            ]);
+            // Not mass-assignable; without it the account cannot sign in.
+            $user->forceFill(['email_verified_at' => now()])->save();
+        }
 
-        // IT Staff user
-        User::firstOrCreate(
-            ['email' => 'staff@helpdesk.local'],
-            [
-                'name'          => 'IT Staff',
-                'password'      => Hash::make('password'),
-                'role'          => 'it_staff',
-                'department_id' => $itDept?->id,
-                'locale'        => 'en',
-                'active'        => true,
-                'email_verified_at' => now(),
-            ]
-        );
-
-        // Sample IT assets
         $this->call(AssetSeeder::class);
     }
 }

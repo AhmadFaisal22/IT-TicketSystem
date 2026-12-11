@@ -45,11 +45,12 @@ class ForgotPasswordController extends Controller
         );
 
         if ($status !== Password::PASSWORD_RESET) {
+            // One message for "no such account" and "bad token", so this
+            // endpoint cannot be used to find out which addresses are registered.
             return response()->json([
                 'message' => match ($status) {
-                    Password::INVALID_TOKEN => 'This password reset link is invalid or has expired.',
-                    Password::INVALID_USER  => 'No account found with that email address.',
-                    default                 => 'Unable to reset password. Please try again.',
+                    Password::INVALID_TOKEN, Password::INVALID_USER => 'This password reset link is invalid or has expired.',
+                    default => 'Unable to reset password. Please try again.',
                 },
             ], 422);
         }

@@ -81,9 +81,6 @@ export const userApi = {
   create: (data: object) => api.post('/users', data),
   update: (id: number, data: object) => api.put(`/users/${id}`, data),
   delete: (id: number) => api.delete(`/users/${id}`),
-  updateRole: (id: number, role: string) => api.patch(`/users/${id}/role`, { role }),
-  updateDepartment: (id: number, department_id: number | null) =>
-    api.patch(`/users/${id}/department`, { department_id }),
   toggleActive: (id: number) => api.patch(`/users/${id}/toggle-active`)
 }
 

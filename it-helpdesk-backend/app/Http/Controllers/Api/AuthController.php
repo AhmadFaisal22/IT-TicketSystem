@@ -11,26 +11,36 @@ use Laravel\Socialite\Facades\Socialite;
 
 class AuthController extends Controller
 {
+    /** SSO is optional: a provider without credentials simply does not exist. */
+    private function ensureConfigured(string $provider): void
+    {
+        abort_unless(filled(config("services.{$provider}.client_id")), 404);
+    }
+
     public function redirectToGoogle(): JsonResponse
     {
+        $this->ensureConfigured('google');
         $url = Socialite::driver('google')->stateless()->redirect()->getTargetUrl();
         return response()->json(['url' => $url]);
     }
 
     public function redirectToMicrosoft(): JsonResponse
     {
+        $this->ensureConfigured('azure');
         $url = Socialite::driver('azure')->stateless()->redirect()->getTargetUrl();
         return response()->json(['url' => $url]);
     }
 
     public function handleGoogleCallback(): JsonResponse
     {
+        $this->ensureConfigured('google');
         $socialUser = Socialite::driver('google')->stateless()->user();
         return $this->loginOrRegister('google_id', $socialUser);
     }
 
     public function handleMicrosoftCallback(): JsonResponse
     {
+        $this->ensureConfigured('azure');
         $socialUser = Socialite::driver('azure')->stateless()->user();
         return $this->loginOrRegister('microsoft_id', $socialUser);
     }

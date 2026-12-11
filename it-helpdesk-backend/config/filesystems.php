@@ -33,7 +33,9 @@ return [
         'local' => [
             'driver' => 'local',
             'root' => storage_path('app/private'),
-            'serve' => true,
+            // Private files are only ever sent through the authenticated
+            // download endpoints, never through a /storage URL.
+            'serve' => false,
             'throw' => false,
             'report' => false,
         ],

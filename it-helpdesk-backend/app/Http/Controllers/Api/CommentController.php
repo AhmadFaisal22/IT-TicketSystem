@@ -73,6 +73,8 @@ class CommentController extends Controller
             'ticket_id' => $ticket->id,
             'user_id' => $request->user()->id,
             'action' => 'commented',
+            // Marks the entry so the requester's timeline can leave it out.
+            'field' => $comment->is_internal ? 'internal' : null,
             'created_at' => now(),
         ]);
 
@@ -99,6 +101,8 @@ class CommentController extends Controller
 
     public function destroy(Request $request, Ticket $ticket, Comment $comment): JsonResponse
     {
+        abort_unless($comment->ticket_id === $ticket->id, 404);
+
         if ($comment->user_id !== $request->user()->id && !$request->user()->isAdmin()) {
             return response()->json(['message' => 'Forbidden'], 403);
         }

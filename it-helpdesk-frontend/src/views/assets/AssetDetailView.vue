@@ -46,7 +46,7 @@
           <div><dt class="text-gray-400">{{ t('asset.warrantyExpiry') }}</dt><dd class="text-gray-800">{{ asset.warranty_expiry?.slice(0,10) || '—' }}</dd></div>
           <div><dt class="text-gray-400">{{ t('asset.assignDate') }}</dt><dd class="text-gray-800">{{ asset.assign_date?.slice(0,10) || '—' }}</dd></div>
           <div><dt class="text-gray-400">{{ t('asset.purchaseLink') }}</dt>
-            <dd><a v-if="asset.purchase_link" :href="asset.purchase_link" target="_blank" class="text-blue-600 hover:underline break-all">{{ asset.purchase_link }}</a><span v-else class="text-gray-800">—</span></dd></div>
+            <dd><a v-if="httpUrl(asset.purchase_link)" :href="httpUrl(asset.purchase_link)!" target="_blank" rel="noopener noreferrer" class="text-blue-600 hover:underline break-all">{{ asset.purchase_link }}</a><span v-else class="text-gray-800 break-all">{{ asset.purchase_link || '—' }}</span></dd></div>
           <div class="col-span-2" v-if="asset.notes"><dt class="text-gray-400">{{ t('asset.notes') }}</dt><dd class="text-gray-800 whitespace-pre-wrap">{{ asset.notes }}</dd></div>
         </dl>
       </div>
@@ -215,6 +215,7 @@ import { assetApi, userApi, assetCategoryApi } from '@/api'
 import { downloadAttachment } from '@/utils/attachments'
 import { useAttachmentPreview } from '@/composables/useAttachmentPreview'
 import { backToList } from '@/utils/backToList'
+import { httpUrl } from '@/utils/safeUrl'
 import ImageLightbox from '@/components/ui/ImageLightbox.vue'
 
 const { t, locale } = useI18n()
@@ -412,11 +413,25 @@ const { lightbox, openPreview, closeLightbox } = useAttachmentPreview()
 function printLabel() {
   const w = window.open('', '_blank', 'width=400,height=400')
   if (!w) return
-  w.document.write(`<div style="text-align:center;font-family:sans-serif">
-    <img src="${qrDataUrl.value}" style="width:200px;height:200px" />
-    <p style="font:14px monospace">${asset.value!.asset_tag}</p>
-    <p>${asset.value!.name || ''}</p></div>`)
-  w.document.close()
+  // Build the label from DOM nodes: the tag and name are user-entered text and
+  // must never be parsed as HTML in the print window.
+  const doc = w.document
+  const label = doc.createElement('div')
+  label.style.cssText = 'text-align:center;font-family:sans-serif'
+
+  const qr = doc.createElement('img')
+  qr.src = qrDataUrl.value
+  qr.style.cssText = 'width:200px;height:200px'
+
+  const tag = doc.createElement('p')
+  tag.style.font = '14px monospace'
+  tag.textContent = asset.value!.asset_tag
+
+  const name = doc.createElement('p')
+  name.textContent = asset.value!.name || ''
+
+  label.append(qr, tag, name)
+  doc.body.replaceChildren(label)
   w.print()
 }
 

@@ -4,10 +4,16 @@ namespace App\Exports;
 
 use Illuminate\Database\Eloquent\Builder;
 use Maatwebsite\Excel\Concerns\FromQuery;
+use Maatwebsite\Excel\Concerns\WithCustomValueBinder;
 use Maatwebsite\Excel\Concerns\WithHeadings;
 use Maatwebsite\Excel\Concerns\WithMapping;
+use PhpOffice\PhpSpreadsheet\Cell\StringValueBinder;
 
-class TicketsExport implements FromQuery, WithHeadings, WithMapping
+/**
+ * Extends StringValueBinder so every cell is written as text: a title or note
+ * that starts with "=" must not become a live formula when the file is opened.
+ */
+class TicketsExport extends StringValueBinder implements FromQuery, WithCustomValueBinder, WithHeadings, WithMapping
 {
     public function __construct(private Builder $query) {}
 

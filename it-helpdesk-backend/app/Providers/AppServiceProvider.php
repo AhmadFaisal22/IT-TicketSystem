@@ -4,8 +4,11 @@ namespace App\Providers;
 
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Http\Request;
+use Illuminate\Mail\Markdown;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\ServiceProvider;
+use Illuminate\Support\Str;
+use Laravel\Sanctum\Sanctum;
 use SocialiteProviders\Manager\SocialiteWasCalled;
 
 class AppServiceProvider extends ServiceProvider
@@ -19,9 +22,37 @@ class AppServiceProvider extends ServiceProvider
         });
 
         // Global API limit: per user when authenticated, per IP otherwise.
-        // Auth routes keep their stricter throttle:5,1.
+        // Auth routes add their own stricter named limiters below.
         RateLimiter::for('api', function (Request $request) {
             return Limit::perMinute(100)->by($request->user()?->id ?: $request->ip());
         });
+
+        // Sign-in: 5 tries a minute per account from one address, so guessing
+        // one person's password cannot lock everyone else behind the same
+        // office IP out; plus a cap on how many accounts one address may try.
+        RateLimiter::for('login', function (Request $request) {
+            $email = Str::lower(trim((string) $request->input('email')));
+
+            return [
+                Limit::perMinute(5)->by($email . '|' . $request->ip()),
+                Limit::perMinute(30)->by('ip|' . $request->ip()),
+            ];
+        });
+
+        // Each unauthenticated flow gets its own allowance (a bare throttle:5,1
+        // shares a single counter across every route that uses it).
+        foreach (['password-reset' => 5, 'register' => 5, 'verify-email' => 6, 'sso' => 10] as $name => $perMinute) {
+            RateLimiter::for($name, fn (Request $request) => Limit::perMinute($perMinute)->by($request->ip()));
+        }
+
+        // A token stops working the moment its owner is disabled or removed,
+        // not only when the token itself expires.
+        Sanctum::authenticateAccessTokensUsing(
+            fn ($accessToken, bool $isValid) => $isValid && (bool) $accessToken->tokenable?->active
+        );
+
+        // Ticket titles and names are user input: keep them from being read as
+        // Markdown links or HTML when they are placed into notification emails.
+        Markdown::withSecuredEncoding();
     }
 }
