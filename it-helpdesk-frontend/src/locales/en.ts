@@ -80,7 +80,7 @@ export default {
     attachments: 'Attachments',
     chooseFiles: 'Choose Photos / Files',
     takePhoto: 'Take Photo',
-    maxFiles: 'max 5 files, 10 MB each',
+    maxFiles: 'Up to 5 files, 10 MiB each and 20 MiB total',
     selectDepartment: 'Select a department',
     setDepartment: 'Your selection will be saved to your profile when you submit. Contact an administrator to change it later.',
     inactiveDepartment: 'Your department is inactive. Contact an administrator before creating a ticket.',

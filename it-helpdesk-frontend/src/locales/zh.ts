@@ -80,7 +80,7 @@ export default {
     attachments: '附件',
     chooseFiles: '选择图片 / 文件',
     takePhoto: '拍摄照片',
-    maxFiles: '最多 5 个文件，每个 10 MB',
+    maxFiles: '最多 5 个文件，单个不超过 10 MiB，合计不超过 20 MiB',
     setDepartment: '提交时会将所选部门保存到个人资料。后续如需更改，请联系管理员。',
     selectDepartment: '请选择部门',
     inactiveDepartment: '你的部门已停用，请先联系管理员更新所属部门。',

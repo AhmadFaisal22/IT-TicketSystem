@@ -8,6 +8,7 @@ use App\Imports\AssetsImport;
 use App\Models\Asset;
 use App\Models\Attachment;
 use App\Models\User;
+use App\Rules\AttachmentTotal;
 use App\Rules\VirusFree;
 use App\Support\AssetCategories;
 use Illuminate\Database\Eloquent\Builder;
@@ -333,7 +334,7 @@ class AssetController extends Controller
     public function storeAttachments(Request $request, Asset $asset): JsonResponse
     {
         $request->validate([
-            'attachments'   => 'required|array|max:5',
+            'attachments'   => ['bail', 'required', 'array', 'max:5', new AttachmentTotal],
             'attachments.*' => ['bail', 'file', 'mimes:jpeg,jpg,png,gif,webp,pdf', 'max:10240', new VirusFree],
         ]);
 

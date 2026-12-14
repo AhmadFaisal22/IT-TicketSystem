@@ -120,6 +120,7 @@
         <div class="border-t pt-4">
           <textarea v-model="newComment" :placeholder="t('comment.placeholder')" rows="3"
             class="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-brand-500 resize-none mb-2" />
+          <p v-if="commentError" role="alert" class="mb-2 text-sm text-red-600">{{ commentError }}</p>
           <div v-if="commentFiles.length" class="mb-2 flex flex-wrap gap-2">
             <span v-for="(file, i) in commentFiles" :key="`${file.name}-${i}`"
               class="inline-flex items-center gap-1.5 rounded-lg bg-gray-100 px-2.5 py-1 text-xs text-gray-600 max-w-[14rem]">
@@ -263,7 +264,7 @@ import { useAuthStore } from '@/stores/auth'
 import { userApi, commentApi } from '@/api'
 import type { Comment, Attachment } from '@/stores/tickets'
 import { getCategoryLabel, getSubCategoryLabel } from '@/constants/categories'
-import { downloadAttachment, attachmentPreviewUrl } from '@/utils/attachments'
+import { attachmentsFit, downloadAttachment, attachmentPreviewUrl } from '@/utils/attachments'
 import { useAttachmentPreview } from '@/composables/useAttachmentPreview'
 import { backToList } from '@/utils/backToList'
 import StatusBadge from '@/components/ui/StatusBadge.vue'
@@ -324,22 +325,27 @@ async function loadComments() {
 // Comment attachment upload (IT staff tool)
 const commentFileInput = ref<HTMLInputElement | null>(null)
 const commentFiles = ref<File[]>([])
+const commentError = ref('')
 
 function onCommentFilesPicked(e: Event) {
   const files = (e.target as HTMLInputElement).files
   if (files?.length) {
-    commentFiles.value = [...commentFiles.value, ...Array.from(files)].slice(0, 5)
+    const selected = [...commentFiles.value, ...Array.from(files)]
+    commentError.value = attachmentsFit(selected) ? '' : t('ticket.maxFiles')
+    if (!commentError.value) commentFiles.value = selected
   }
   if (commentFileInput.value) commentFileInput.value.value = ''
 }
 
 function removeCommentFile(index: number) {
+  commentError.value = ''
   commentFiles.value.splice(index, 1)
 }
 
 async function submitComment() {
   if (!newComment.value.trim() && !commentFiles.value.length) return
   submitting.value = true
+  commentError.value = ''
   try {
     const c = await ticketStore.addComment(
       Number(route.params.id), newComment.value.trim(), isInternal.value, commentFiles.value
@@ -349,6 +355,8 @@ async function submitComment() {
     newComment.value = ''
     isInternal.value = false
     commentFiles.value = []
+  } catch (e: any) {
+    commentError.value = e?.response?.data?.message || t('common.error')
   } finally {
     submitting.value = false
   }

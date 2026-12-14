@@ -11,6 +11,7 @@ use App\Notifications\TicketCreated;
 use App\Notifications\TicketReceived;
 use App\Notifications\TicketStatusChanged;
 use App\Notifications\TicketAssigned;
+use App\Rules\AttachmentTotal;
 use App\Rules\TicketAssignee;
 use App\Rules\VirusFree;
 use Illuminate\Http\JsonResponse;
@@ -123,7 +124,7 @@ class TicketController extends Controller
             'subcategory'    => 'nullable|string|max:100',
             'department_id'  => $departmentRules,
             'assigned_to'    => ['bail', 'required', 'integer', new TicketAssignee],
-            'attachments'    => 'nullable|array|max:5',
+            'attachments'    => ['bail', 'nullable', 'array', 'max:5', new AttachmentTotal],
             'attachments.*'  => ['bail', 'file', 'mimes:jpeg,jpg,png,gif,webp,pdf,xlsx,xls,doc,docx', 'max:10240', new VirusFree],
         ]);
 

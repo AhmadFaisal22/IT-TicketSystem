@@ -17,3 +17,10 @@ export async function attachmentPreviewUrl(id: number): Promise<string> {
   const { data } = await attachmentApi.download(id)
   return URL.createObjectURL(data)
 }
+
+const MiB = 1024 * 1024
+
+export function attachmentsFit(files: File[]) {
+  return files.length <= 5 && files.every(file => file.size <= 10 * MiB)
+    && files.reduce((bytes, file) => bytes + file.size, 0) <= 20 * MiB
+}

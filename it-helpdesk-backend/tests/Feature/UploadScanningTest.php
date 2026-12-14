@@ -84,6 +84,33 @@ class UploadScanningTest extends TestCase
         $this->assertSame([], Storage::disk('local')->allFiles());
     }
 
+    public function test_combined_attachment_limit_is_checked_before_saving_any_files(): void
+    {
+        Sanctum::actingAs($this->staff);
+        $ticket = $this->ticket();
+        $asset = Asset::factory()->create();
+        $files = [
+            UploadedFile::fake()->create('first.pdf', 10240),
+            UploadedFile::fake()->create('second.pdf', 10240),
+            UploadedFile::fake()->create('over.pdf', 1),
+        ];
+
+        $payload = ['attachments' => $files];
+        $this->postJson('/api/tickets', $payload + $this->ticketPayload($files[0]))
+            ->assertUnprocessable()->assertJsonValidationErrors('attachments');
+        $this->postJson("/api/tickets/{$ticket->id}/comments", $payload)
+            ->assertUnprocessable()->assertJsonValidationErrors('attachments');
+        $this->postJson("/api/assets/{$asset->id}/attachments", $payload)
+            ->assertUnprocessable()->assertJsonValidationErrors('attachments');
+        $this->assertNothingStored();
+        $this->assertDatabaseCount('tickets', 1);
+        $this->assertDatabaseCount('comments', 0);
+
+        $this->postJson("/api/assets/{$asset->id}/attachments", ['attachments' => array_slice($files, 0, 2)])
+            ->assertCreated();
+        $this->assertDatabaseCount('attachments', 2);
+    }
+
     public function test_a_new_ticket_with_an_infected_attachment_is_refused(): void
     {
         Sanctum::actingAs($this->staff);

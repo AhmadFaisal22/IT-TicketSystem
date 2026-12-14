@@ -58,6 +58,7 @@
           <button @click="fileInput?.click()" class="text-sm text-red-600 hover:text-red-800">+ {{ t('asset.actions.uploadFile') }}</button>
           <input ref="fileInput" type="file" multiple accept=".jpg,.jpeg,.png,.gif,.webp,.pdf" class="hidden" @change="onUpload" />
         </div>
+        <p v-if="uploadError" role="alert" class="mb-2 text-sm text-red-600">{{ uploadError }}</p>
         <ul class="space-y-2">
           <li v-for="att in asset.attachments" :key="att.id" class="flex items-center justify-between gap-2 text-sm">
             <button type="button" @click="openPreview(att)" :title="t('asset.actions.preview')"
@@ -212,7 +213,7 @@ import { CheckIcon, MagnifyingGlassIcon, ArrowDownTrayIcon } from '@heroicons/vu
 import { useAssetStore, ASSET_STATUSES } from '@/stores/assets'
 import { useAuthStore } from '@/stores/auth'
 import { assetApi, userApi, assetCategoryApi } from '@/api'
-import { downloadAttachment } from '@/utils/attachments'
+import { attachmentsFit, downloadAttachment } from '@/utils/attachments'
 import { useAttachmentPreview } from '@/composables/useAttachmentPreview'
 import { backToList } from '@/utils/backToList'
 import { httpUrl } from '@/utils/safeUrl'
@@ -256,6 +257,7 @@ const assignTo = ref<number | null>(null)
 const newStatus = ref<string>('in_stock')
 const qrDataUrl = ref('')
 const fileInput = ref<HTMLInputElement | null>(null)
+const uploadError = ref('')
 const selectedAssigneeName = computed(() => {
   if (assignTo.value === null) return ''
   return assignableUsers.value.find(u => u.id === assignTo.value)?.name || asset.value?.assignee?.name || ''
@@ -394,13 +396,20 @@ function roleLabel(role: string) {
 }
 
 async function onUpload(e: Event) {
-  const files = (e.target as HTMLInputElement).files
-  if (!files?.length) return
-  const fd = new FormData()
-  Array.from(files).forEach(f => fd.append('attachments[]', f))
-  await assetApi.uploadAttachments(asset.value!.id, fd)
-  if (fileInput.value) fileInput.value.value = ''
-  await reload()
+  const input = e.target as HTMLInputElement
+  const files = Array.from(input.files ?? [])
+  input.value = ''
+  if (!files.length) return
+  uploadError.value = attachmentsFit(files) ? '' : t('ticket.maxFiles')
+  if (uploadError.value) return
+  try {
+    const fd = new FormData()
+    files.forEach(f => fd.append('attachments[]', f))
+    await assetApi.uploadAttachments(asset.value!.id, fd)
+    await reload()
+  } catch (e: any) {
+    uploadError.value = e?.response?.data?.message || t('common.error')
+  }
 }
 
 async function removeAttachment(id: number) {

@@ -137,6 +137,7 @@ import { useRouter } from 'vue-router'
 import { useTicketStore } from '@/stores/tickets'
 import { useAuthStore } from '@/stores/auth'
 import { authApi, departmentApi, userApi } from '@/api'
+import { attachmentsFit } from '@/utils/attachments'
 import CategoryPicker from '@/components/tickets/CategoryPicker.vue'
 
 const { t, locale } = useI18n()
@@ -169,18 +170,24 @@ const previews = ref<string[]>([])
 function handleFiles(e: Event) {
   const input = e.target as HTMLInputElement
   const files = Array.from(input.files || [])
+  input.value = ''
+  if (!attachmentsFit([...attachments.value, ...files])) {
+    error.value = t('ticket.maxFiles')
+    return
+  }
+  error.value = ''
   for (const file of files) {
-    if (attachments.value.length >= 5) break
     attachments.value.push(file)
+    previews.value.push('')
     if (file.type.startsWith('image/')) {
       const reader = new FileReader()
-      reader.onload = ev => previews.value.push(ev.target?.result as string)
+      reader.onload = ev => {
+        const index = attachments.value.indexOf(file)
+        if (index >= 0) previews.value[index] = ev.target?.result as string
+      }
       reader.readAsDataURL(file)
-    } else {
-      previews.value.push('')
     }
   }
-  input.value = ''
 }
 
 function removeFile(i: number) {
