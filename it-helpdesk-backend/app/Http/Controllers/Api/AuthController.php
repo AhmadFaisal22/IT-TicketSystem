@@ -9,6 +9,7 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Str;
+use Illuminate\Validation\Rule;
 use Laravel\Socialite\Contracts\User as SocialiteUser;
 use Laravel\Socialite\Facades\Socialite;
 
@@ -175,5 +176,20 @@ class AuthController extends Controller
         $request->validate(['locale' => 'required|in:en,zh']);
         $request->user()->update(['locale' => $request->locale]);
         return response()->json(['locale' => $request->locale]);
+    }
+
+    /** A new SSO user may have no department. Later changes require an admin. */
+    public function completeDepartment(Request $request): JsonResponse
+    {
+        $data = $request->validate([
+            'department_id' => ['required', 'integer', Rule::exists('departments', 'id')->where('active', true)],
+        ]);
+
+        $user = $request->user();
+        $changed = User::whereKey($user->id)->whereNull('department_id')->where('active', true)
+            ->update(['department_id' => $data['department_id']]);
+        abort_unless($changed === 1, 409, 'Your department is already set. Ask an administrator to change it.');
+
+        return response()->json($user->refresh()->load('department'));
     }
 }

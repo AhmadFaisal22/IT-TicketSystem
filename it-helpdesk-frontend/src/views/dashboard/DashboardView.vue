@@ -80,17 +80,11 @@ import { ref, computed, onMounted } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { TicketIcon, ClockIcon, ShieldCheckIcon, ExclamationTriangleIcon } from '@heroicons/vue/24/outline'
 import { dashboardApi } from '@/api'
-import { useAuthStore } from '@/stores/auth'
 import { useThemeStore } from '@/stores/theme'
-import { useRouter } from 'vue-router'
 import StatCard from '@/components/ui/StatCard.vue'
 import BaseCard from '@/components/ui/BaseCard.vue'
 
 const { t, locale } = useI18n()
-const auth = useAuthStore()
-const router = useRouter()
-
-if (!auth.isItStaff) router.push({ name: 'tickets' })
 
 const range = ref(30)
 const ranges = [{ key: '7d', value: 7 }, { key: '30d', value: 30 }, { key: '90d', value: 90 }]

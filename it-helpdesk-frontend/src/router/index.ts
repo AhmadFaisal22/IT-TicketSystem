@@ -49,7 +49,8 @@ const router = createRouter({
         {
           path: '',
           name: 'dashboard',
-          component: () => import('@/views/dashboard/DashboardView.vue')
+          component: () => import('@/views/dashboard/DashboardView.vue'),
+          meta: { requiresItStaff: true }
         },
         {
           path: 'tickets',
@@ -168,14 +169,10 @@ router.beforeEach(async (to, _from, next) => {
     saveRedirect(to.fullPath)
     return next({ name: 'login' })
   }
-  if (to.meta.guest && auth.isAuthenticated) {
-    return next({ name: 'dashboard' })
-  }
-  if (to.meta.requiresAdmin && !auth.isAdmin) {
-    return next({ name: 'dashboard' })
-  }
-  if (to.meta.requiresItStaff && !auth.isItStaff) {
-    return next({ name: 'dashboard' })
+  if ((to.meta.guest && auth.isAuthenticated)
+      || (to.meta.requiresAdmin && !auth.isAdmin)
+      || (to.meta.requiresItStaff && !auth.isItStaff)) {
+    return next({ name: auth.isItStaff ? 'dashboard' : 'tickets' })
   }
 
   next()

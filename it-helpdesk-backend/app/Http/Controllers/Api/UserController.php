@@ -36,8 +36,7 @@ class UserController extends Controller
     {
         // Tickets are assigned by role (it_staff/admin), whatever department they sit in.
         return response()->json(
-            User::whereIn('role', ['it_staff', 'admin'])
-                ->where('active', true)
+            User::ticketAssignees()
                 ->orderBy('name')
                 ->get(['id', 'name', 'avatar'])
         );
@@ -135,8 +134,11 @@ class UserController extends Controller
             'name'          => $data['name'],
             'email'         => $data['email'],
             'role'          => $data['role'],
-            'department_id' => $data['department_id'] ?? null,
         ];
+
+        if (array_key_exists('department_id', $data)) {
+            $updateData['department_id'] = $data['department_id'];
+        }
 
         if (!empty($data['password'])) {
             $updateData['password'] = Hash::make($data['password']);

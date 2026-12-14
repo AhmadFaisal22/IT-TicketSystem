@@ -32,6 +32,7 @@ Route::prefix('auth')->group(function () {
         Route::get('me', [AuthController::class, 'me']);
         Route::post('logout', [AuthController::class, 'logout']);
         Route::patch('locale', [AuthController::class, 'updateLocale']);
+        Route::patch('department', [AuthController::class, 'completeDepartment']);
     });
 });
 
@@ -89,9 +90,9 @@ Route::middleware('auth:sanctum')->group(function () {
         Route::delete('asset-manufacturers/{manufacturer}', [AssetOptionController::class, 'destroyManufacturer']);
     });
 
-    // Departments — list open to all; manage: IT staff.
+    // All authenticated users can list departments. Only admins manage them.
     Route::get('departments', [DepartmentController::class, 'index']);
-    Route::middleware('role:it_staff')->group(function () {
+    Route::middleware('role:admin')->group(function () {
         Route::post('departments', [DepartmentController::class, 'store']);
         Route::put('departments/{department}', [DepartmentController::class, 'update']);
         Route::delete('departments/{department}', [DepartmentController::class, 'destroy']);
@@ -128,9 +129,9 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::patch('notifications/mark-all-read', [NotificationController::class, 'markAllRead']);
     Route::delete('notifications/read', [NotificationController::class, 'clearRead']);
 
-    // SLA Policies — list open to all; manage: IT staff.
+    // The same admin boundary applies to SLA changes.
     Route::get('sla-policies', [SlaController::class, 'index']);
-    Route::middleware('role:it_staff')->group(function () {
+    Route::middleware('role:admin')->group(function () {
         Route::post('sla-policies', [SlaController::class, 'store']);
         Route::delete('sla-policies/{slaPolicy}', [SlaController::class, 'destroy']);
     });

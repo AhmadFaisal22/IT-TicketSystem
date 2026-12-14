@@ -31,13 +31,15 @@
 
           <div>
             <label class="block text-sm font-medium text-gray-700 mb-1">{{ t('ticket.department') }} *</label>
-            <select v-model="form.department_id" required
+            <select v-model="form.department_id" required :disabled="departmentLocked"
               class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-brand-500">
-              <option value="" disabled>Select department...</option>
+              <option value="" disabled>{{ t('ticket.selectDepartment') }}</option>
               <option v-for="d in departments" :key="d.id" :value="d.id">
                 {{ locale === 'zh' ? d.name_zh : d.name }}
               </option>
             </select>
+            <p v-if="inactiveDepartment" class="mt-1 text-xs text-red-600">{{ t('ticket.inactiveDepartment') }}</p>
+            <p v-else-if="!auth.isItStaff && !departmentLocked" class="mt-1 text-xs text-gray-500">{{ t('ticket.setDepartment') }}</p>
           </div>
         </div>
 
@@ -118,7 +120,7 @@
             class="px-4 py-2 border border-gray-300 rounded-lg text-sm text-gray-700 hover:bg-gray-50 transition text-center">
             {{ t('common.cancel') }}
           </router-link>
-          <button type="submit" :disabled="loading"
+          <button type="submit" :disabled="loading || inactiveDepartment"
             class="px-6 py-2 bg-red-600 text-white rounded-lg text-sm font-medium hover:bg-red-700 transition disabled:opacity-50">
             {{ loading ? t('common.loading') : t('ticket.actions.create') }}
           </button>
@@ -129,12 +131,12 @@
 </template>
 
 <script setup lang="ts">
-import { ref, reactive, onMounted } from 'vue'
+import { ref, reactive, computed, onMounted } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useRouter } from 'vue-router'
 import { useTicketStore } from '@/stores/tickets'
 import { useAuthStore } from '@/stores/auth'
-import { departmentApi, userApi } from '@/api'
+import { authApi, departmentApi, userApi } from '@/api'
 import CategoryPicker from '@/components/tickets/CategoryPicker.vue'
 
 const { t, locale } = useI18n()
@@ -146,6 +148,8 @@ const departments = ref<any[]>([])
 const itStaff = ref<any[]>([])
 const loading = ref(false)
 const error = ref('')
+const departmentLocked = computed(() => !auth.isItStaff && auth.user?.department_id != null)
+const inactiveDepartment = ref(false)
 
 const form = reactive({
   title: '',
@@ -188,6 +192,10 @@ async function submit() {
   loading.value = true
   error.value = ''
   try {
+    if (!auth.isItStaff && !departmentLocked.value) {
+      const { data } = await authApi.completeDepartment(Number(form.department_id))
+      auth.user = data
+    }
     const fd = new FormData()
     fd.append('title', form.title)
     fd.append('description', form.description)
@@ -210,6 +218,7 @@ async function submit() {
 onMounted(async () => {
   const { data } = await departmentApi.list()
   departments.value = data
+  inactiveDepartment.value = departmentLocked.value && !departments.value.some(d => d.id === auth.user?.department_id)
 
   const { data: staff } = await userApi.itStaff()
   itStaff.value = staff

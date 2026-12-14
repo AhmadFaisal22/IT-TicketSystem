@@ -117,7 +117,7 @@ class AttachmentDownloadTest extends TestCase
         Storage::fake('public');
         $department = Department::create(['name' => 'IT', 'name_zh' => 'IT部']);
         $itStaff = User::factory()->create(['role' => 'it_staff', 'department_id' => $department->id]);
-        Sanctum::actingAs(User::factory()->create(['role' => 'user']));
+        Sanctum::actingAs(User::factory()->create(['role' => 'user', 'department_id' => $department->id]));
 
         $this->post('/api/tickets', [
             'title'         => 'Broken laptop',
@@ -138,7 +138,7 @@ class AttachmentDownloadTest extends TestCase
         Storage::fake('local');
         $department = Department::create(['name' => 'IT', 'name_zh' => 'IT部']);
         $itStaff = User::factory()->create(['role' => 'it_staff', 'department_id' => $department->id]);
-        Sanctum::actingAs(User::factory()->create(['role' => 'user']));
+        Sanctum::actingAs(User::factory()->create(['role' => 'user', 'department_id' => $department->id]));
 
         $this->post('/api/tickets', [
             'title'         => 'Onboarding for new hire',
@@ -160,7 +160,7 @@ class AttachmentDownloadTest extends TestCase
         Storage::fake('local');
         $department = Department::create(['name' => 'IT', 'name_zh' => 'IT部']);
         $itStaff = User::factory()->create(['role' => 'it_staff', 'department_id' => $department->id]);
-        Sanctum::actingAs(User::factory()->create(['role' => 'user']));
+        Sanctum::actingAs(User::factory()->create(['role' => 'user', 'department_id' => $department->id]));
 
         $this->postJson('/api/tickets', [
             'title'         => 'Bad file',

@@ -4,15 +4,15 @@ namespace App\Http\Controllers\Api;
 
 use App\Exports\TicketsExport;
 use App\Http\Controllers\Controller;
-use App\Models\Department;
 use App\Models\Ticket;
 use App\Models\TicketHistory;
 use App\Models\User;
 use App\Notifications\TicketCreated;
-use App\Rules\VirusFree;
 use App\Notifications\TicketReceived;
 use App\Notifications\TicketStatusChanged;
 use App\Notifications\TicketAssigned;
+use App\Rules\TicketAssignee;
+use App\Rules\VirusFree;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Notifications\DatabaseNotification;
@@ -108,8 +108,12 @@ class TicketController extends Controller
 
     public function store(Request $request): JsonResponse
     {
-        // Tickets must be assigned to a member of the IT department on creation.
-        $itDeptId = Department::where('name', 'IT')->value('id');
+        $actor = $request->user();
+        $departmentRules = ['bail', 'required', 'integer', Rule::exists('departments', 'id')->where('active', true)];
+        if (!$actor->isItStaff()) {
+            $request->mergeIfMissing(['department_id' => $actor->department_id]);
+            $departmentRules[] = Rule::in([$actor->department_id]);
+        }
 
         $data = $request->validate([
             'title'          => 'required|string|max:255',
@@ -117,8 +121,8 @@ class TicketController extends Controller
             'priority'       => 'required|in:low,medium,high,critical',
             'category'       => 'nullable|string|max:100',
             'subcategory'    => 'nullable|string|max:100',
-            'department_id'  => 'required|exists:departments,id',
-            'assigned_to'    => ['required', Rule::exists('users', 'id')->where('active', true)->where('department_id', $itDeptId)],
+            'department_id'  => $departmentRules,
+            'assigned_to'    => ['bail', 'required', 'integer', new TicketAssignee],
             'attachments'    => 'nullable|array|max:5',
             'attachments.*'  => ['bail', 'file', 'mimes:jpeg,jpg,png,gif,webp,pdf,xlsx,xls,doc,docx', 'max:10240', new VirusFree],
         ]);
@@ -249,9 +253,8 @@ class TicketController extends Controller
     {
         $this->authorize('assign', $ticket);
 
-        $itDeptId = Department::where('name', 'IT')->value('id');
         $data = $request->validate([
-            'assigned_to' => ['nullable', Rule::exists('users', 'id')->where('active', true)->where('department_id', $itDeptId)],
+            'assigned_to' => ['bail', 'present', 'nullable', 'integer', new TicketAssignee],
         ]);
         $ticket->update(['assigned_to' => $data['assigned_to']]);
 

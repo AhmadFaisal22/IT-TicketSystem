@@ -37,6 +37,7 @@ export const authApi = {
   me: () => api.get('/auth/me'),
   logout: () => api.post('/auth/logout'),
   updateLocale: (locale: string) => api.patch('/auth/locale', { locale }),
+  completeDepartment: (department_id: number) => api.patch('/auth/department', { department_id }),
   forgotPassword: (email: string) => api.post('/auth/forgot-password', { email }),
   resetPassword: (token: string, email: string, password: string, password_confirmation: string) =>
     api.post('/auth/reset-password', { token, email, password, password_confirmation }),

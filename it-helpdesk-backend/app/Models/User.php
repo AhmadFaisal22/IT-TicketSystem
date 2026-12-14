@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Notifications\ResetPasswordNotification;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
@@ -13,6 +14,8 @@ use Laravel\Sanctum\HasApiTokens;
 class User extends Authenticatable
 {
     use HasApiTokens, HasFactory, Notifiable;
+
+    private const IT_ROLES = ['admin', 'it_staff'];
 
     protected $fillable = [
         'name', 'email', 'password', 'microsoft_id',
@@ -62,7 +65,12 @@ class User extends Authenticatable
 
     public function isItStaff(): bool
     {
-        return in_array($this->role, ['admin', 'it_staff']);
+        return in_array($this->role, self::IT_ROLES, true);
+    }
+
+    public static function ticketAssignees(): Builder
+    {
+        return static::query()->where('active', true)->whereIn('role', self::IT_ROLES);
     }
 
     public function sendPasswordResetNotification($token): void
