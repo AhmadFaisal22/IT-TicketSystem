@@ -91,10 +91,11 @@ jobs:
             exit 1
           fi
 
-      - name: Setup Node.js 20
-        uses: actions/setup-node@v4
+      - name: Setup Node.js 26 LTS
+        uses: actions/setup-node@v7
         with:
-          node-version: '20'
+          node-version: '26'
+          check-latest: true
           cache: npm
           cache-dependency-path: it-helpdesk-frontend/package-lock.json
 
