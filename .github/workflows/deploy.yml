@@ -1,13 +1,16 @@
 # ─────────────────────────────────────────────────────────────────────────────
 # IT HelpDesk & Asset Management — CI / CD Pipeline
-# Triggers on every push to `main`.
+# Runs on pushes and pull requests targeting main.
 # Jobs:
-#   1. test-backend   — PHPUnit (SQLite in-memory, no server needed)
-#   2. build-frontend — vue-tsc + vite build, uploads dist/ artifact
-#   3. deploy         — SSH into server, pull code, rebuild Docker, migrate
+#   1. test-backend   — PHPUnit on SQLite and isolated PostgreSQL 14 / 18
+#   2. build-frontend — production build and Chromium regression suite
+#   3. deploy         — disabled, deployment stays manual
 #   4. notify         — Telegram message with commit details + pass/fail status
 # ─────────────────────────────────────────────────────────────────────────────
 name: CI / Deploy
+
+permissions:
+  contents: read
 
 on:
   push:
@@ -21,12 +24,52 @@ concurrency:
 
 # ──────────────────────────────────────────────────────────────────────────────
 # Job 1 — Backend tests
-# Uses SQLite :memory: as defined in phpunit.xml — no Postgres credentials needed.
+# Each database runs on its own GitHub-hosted VM. No production credentials.
 # ──────────────────────────────────────────────────────────────────────────────
 jobs:
   test-backend:
-    name: PHPUnit — Laravel 13
+    name: Laravel 13 / ${{ matrix.name }}
     runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: SQLite
+            connection: sqlite
+            database: ':memory:'
+            postgres: ''
+          - name: PostgreSQL 14
+            connection: pgsql
+            database: helpdesk_test
+            postgres: postgres:14-alpine
+          - name: PostgreSQL 18
+            connection: pgsql
+            database: helpdesk_test
+            postgres: postgres:18-alpine
+    services:
+      postgres:
+        # An empty image skips the service for the SQLite job.
+        image: ${{ matrix.postgres }}
+        env:
+          POSTGRES_USER: helpdesk_test
+          POSTGRES_DB: helpdesk_test
+          POSTGRES_PASSWORD: local-ci-only
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U helpdesk_test -d helpdesk_test"
+          --health-interval 5s --health-timeout 5s --health-retries 12
+    env:
+      APP_ENV: testing
+      DB_CONNECTION: ${{ matrix.connection }}
+      DB_HOST: 127.0.0.1
+      DB_PORT: 5432
+      DB_DATABASE: ${{ matrix.database }}
+      DB_USERNAME: helpdesk_test
+      DB_PASSWORD: local-ci-only
+      MAIL_MAILER: array
+      QUEUE_CONNECTION: sync
     defaults:
       run:
         working-directory: it-helpdesk-backend
@@ -61,9 +104,6 @@ jobs:
       - name: Create test environment
         run: |
           cp .env.example .env
-          # Override only what phpunit.xml does not already set
-          sed -i 's/^APP_ENV=.*/APP_ENV=testing/' .env
-          sed -i 's/^DB_CONNECTION=.*/DB_CONNECTION=sqlite/' .env
           php artisan key:generate --quiet
 
       - name: Run PHPUnit test suite
@@ -73,8 +113,9 @@ jobs:
 # Job 2 — Frontend type-check + production build
 # ──────────────────────────────────────────────────────────────────────────────
   build-frontend:
-    name: Build — Vue 3 / Vite
+    name: Vue 3 / Vite / Chromium
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     defaults:
       run:
         working-directory: it-helpdesk-frontend
@@ -108,6 +149,37 @@ jobs:
 
       - name: Type-check and build (vue-tsc + vite)
         run: npm run build
+
+      - name: Install Chromium for Playwright
+        run: npx playwright install --with-deps chromium
+
+      - name: Set up the local Laravel API for the browser session test
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.4'
+          extensions: pdo_sqlite, mbstring, openssl, xml, gd, zip, bcmath, intl
+          tools: composer:v2
+          coverage: none
+        env:
+          update: 'true'
+
+      - name: Install locked backend packages
+        working-directory: it-helpdesk-backend
+        run: composer install --prefer-dist --no-progress --no-interaction
+
+      - name: Run browser regression tests
+        run: npm run test:browser -- --reporter=github,html
+        env:
+          PLAYWRIGHT_HTML_OPEN: never
+
+      - name: Upload browser report on failure
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: browser-test-report
+          path: it-helpdesk-frontend/playwright-report/
+          if-no-files-found: ignore
+          retention-days: 5
 
       - name: Upload dist artifact
         uses: actions/upload-artifact@v4
