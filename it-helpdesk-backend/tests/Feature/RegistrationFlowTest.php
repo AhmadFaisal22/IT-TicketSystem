@@ -10,6 +10,7 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Notification;
+use Laravel\Sanctum\Sanctum;
 use Tests\TestCase;
 
 /**
@@ -161,9 +162,28 @@ class RegistrationFlowTest extends TestCase
         Notification::assertNotSentTo($existing, VerifyEmailNotification::class);
     }
 
+    public function test_disabled_pending_account_stays_blocked_and_old_links_cannot_be_reused(): void
+    {
+        $initial = $this->register()->assertCreated();
+        $user = User::where('email', self::EMAIL)->firstOrFail();
+        $params = $this->linkParams($user);
+        Sanctum::actingAs(User::factory()->create(['role' => 'admin']));
+        $toggle = "/api/users/{$user->id}/toggle-active";
+        $this->patchJson($toggle)->assertOk();
+        $this->assertDatabaseMissing('email_verification_tokens', ['email' => self::EMAIL]);
+        Notification::fake();
+        $this->register(['name' => 'Different'])->assertCreated()->assertExactJson($initial->json());
+        Notification::assertNothingSent();
+        $this->assertSame('New Person', $user->fresh()->name);
+        $this->verify($params)->assertUnprocessable();
+        $this->patchJson($toggle)->assertOk();
+        $this->verify($params)->assertUnprocessable();
+    }
+
     public function test_pending_accounts_that_were_never_verified_are_pruned_after_a_day(): void
     {
         $stale = User::factory()->create(['email_verified_at' => null, 'password' => null, 'created_at' => now()->subHours(25)]);
+        $blocked = User::factory()->create(['active' => false, 'email_verified_at' => null, 'password' => null, 'created_at' => now()->subDays(2)]);
         $recent = User::factory()->create(['email_verified_at' => null, 'password' => null, 'created_at' => now()->subHours(2)]);
         $verified = User::factory()->create(['email_verified_at' => now(), 'created_at' => now()->subDays(30)]);
         $legacy = User::factory()->create(['email_verified_at' => null, 'created_at' => now()->subDays(30)]);
@@ -173,6 +193,7 @@ class RegistrationFlowTest extends TestCase
         $this->artisan('helpdesk:prune-unverified')->assertSuccessful();
 
         $this->assertNull(User::find($stale->id));
+        $this->assertNotNull(User::find($blocked->id));
         $this->assertNotNull(User::find($recent->id));
         $this->assertNotNull(User::find($verified->id));
         $this->assertNotNull(User::find($legacy->id), 'accounts that have a password are left for an admin to review');

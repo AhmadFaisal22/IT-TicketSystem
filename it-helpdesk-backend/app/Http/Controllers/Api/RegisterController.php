@@ -12,6 +12,7 @@ use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Str;
+use Illuminate\Validation\Rule;
 use Illuminate\Validation\Rules\Password;
 
 /**
@@ -66,12 +67,12 @@ class RegisterController extends Controller
         $data = $request->validate([
             'name'          => 'required|string|max:100',
             'email'         => ['required', 'email', $endsWith],
-            'department_id' => 'required|integer|exists:departments,id',
+            'department_id' => ['required', 'integer', Rule::exists('departments', 'id')->where('active', true)],
         ]);
 
         $user = User::where('email', $data['email'])->first();
 
-        if (!$user || is_null($user->email_verified_at)) {
+        if (!$user || ($user->active && is_null($user->email_verified_at))) {
             $user ??= new User(['email' => $data['email'], 'role' => 'user', 'active' => true]);
             $user->fill(['name' => $data['name'], 'department_id' => $data['department_id']]);
             // Whatever password an earlier sign-up attempt left behind is dropped.
@@ -105,7 +106,7 @@ class RegisterController extends Controller
 
         // A verified account never passes through here again: its password
         // can only change through sign-in or the reset-password flow.
-        if (!$user || $user->email_verified_at || !$record || !Hash::check($data['token'], $record->token)) {
+        if (!$user || !$user->active || $user->email_verified_at || !$record || !Hash::check($data['token'], $record->token)) {
             return response()->json(['message' => self::INVALID_LINK], 422);
         }
 

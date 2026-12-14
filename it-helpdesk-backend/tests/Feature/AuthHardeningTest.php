@@ -7,6 +7,7 @@ use App\Notifications\ResetPasswordNotification;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Notification;
+use Illuminate\Support\Facades\Password;
 use Laravel\Sanctum\Sanctum;
 use Tests\TestCase;
 
@@ -107,12 +108,45 @@ class AuthHardeningTest extends TestCase
     {
         $user = $this->verifiedUser();
         $user->createToken('session');
+        $resetToken = Password::createToken($user);
         Sanctum::actingAs($this->verifiedUser(['role' => 'admin']));
 
         $this->patchJson("/api/users/{$user->id}/toggle-active")->assertOk();
 
         $this->assertFalse($user->fresh()->active);
         $this->assertSame(0, $user->tokens()->count());
+        $this->assertFalse(Password::tokenExists($user, $resetToken));
+    }
+
+    public function test_disabled_or_pending_accounts_cannot_request_or_redeem_reset_links(): void
+    {
+        Notification::fake();
+        $generic = $this->postJson('/api/auth/forgot-password', ['email' => 'unknown@example.test'])->assertOk();
+        foreach ([$this->verifiedUser(['active' => false]), User::factory()->create(['email_verified_at' => null])] as $user) {
+            $this->postJson('/api/auth/forgot-password', ['email' => $user->email])
+                ->assertOk()->assertExactJson($generic->json());
+            $this->postJson('/api/auth/reset-password', [
+                'email' => $user->email, 'token' => Password::createToken($user),
+                'password' => 'Testing#2468', 'password_confirmation' => 'Testing#2468',
+            ])->assertUnprocessable();
+            $this->assertSame($user->password, $user->fresh()->password);
+        }
+        Notification::assertNothingSent();
+    }
+
+    public function test_admin_email_changes_revoke_sessions_and_links_for_the_original_address(): void
+    {
+        $user = $this->verifiedUser();
+        $user->createToken('session');
+        $resetToken = Password::createToken($user);
+        Sanctum::actingAs($this->verifiedUser(['role' => 'admin']));
+
+        $this->putJson("/api/users/{$user->id}", [
+            'name' => $user->name, 'email' => 'new-address@example.test', 'role' => 'user',
+        ])->assertOk();
+
+        $this->assertSame(0, $user->tokens()->count());
+        $this->assertFalse(Password::tokenExists($user, $resetToken));
     }
 
     public function test_admin_password_change_signs_the_user_out_everywhere(): void

@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\User;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Password;
 use Illuminate\Validation\Rules\Password as PasswordRule;
@@ -16,8 +17,7 @@ class ForgotPasswordController extends Controller
     {
         $request->validate(['email' => 'required|email']);
 
-        // Trigger the built-in broker (stores token, sends notification)
-        Password::sendResetLink($request->only('email'));
+        Password::sendResetLink($this->resetCredentials($request->only('email')));
 
         // Always respond with success to prevent email enumeration
         return response()->json([
@@ -37,11 +37,12 @@ class ForgotPasswordController extends Controller
         ]);
 
         $status = Password::reset(
-            $data,
+            $this->resetCredentials($data),
             function (User $user, string $password) {
-                $user->forceFill(['password' => Hash::make($password)])->save();
-                // Invalidate all existing Sanctum tokens so old sessions cannot be reused
-                $user->tokens()->delete();
+                DB::transaction(function () use ($user, $password) {
+                    $user->forceFill(['password' => Hash::make($password)])->save();
+                    $user->revokeSessions();
+                });
             }
         );
 
@@ -57,5 +58,14 @@ class ForgotPasswordController extends Controller
         }
 
         return response()->json(['message' => 'Password has been reset successfully. You can now sign in.']);
+    }
+
+    /** Apply the same eligibility check when issuing and redeeming a link. */
+    private function resetCredentials(array $data): array
+    {
+        return $data + [
+            'active' => true,
+            'verified' => fn ($query) => $query->whereNotNull('email_verified_at'),
+        ];
     }
 }

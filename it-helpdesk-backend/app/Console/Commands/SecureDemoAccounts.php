@@ -44,7 +44,7 @@ class SecureDemoAccounts extends Command
 
         foreach ($exposed as $user) {
             $user->forceFill(['password' => Hash::make(Str::password(40))])->save();
-            $user->tokens()->delete();
+            $user->revokeSessions();
             $this->info("{$user->email}: password replaced, sessions ended.");
         }
 

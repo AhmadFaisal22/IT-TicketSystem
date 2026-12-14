@@ -9,6 +9,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
+use Illuminate\Support\Facades\DB;
 use Laravel\Sanctum\HasApiTokens;
 
 class User extends Authenticatable
@@ -22,13 +23,14 @@ class User extends Authenticatable
         'avatar', 'role', 'department_id', 'locale', 'active',
     ];
 
-    protected $hidden = ['password', 'remember_token', 'google_id', 'microsoft_id'];
+    protected $hidden = ['password', 'remember_token', 'google_id', 'microsoft_id', 'session_version'];
 
     protected function casts(): array
     {
         return [
             'password' => 'hashed',
             'active' => 'boolean',
+            'session_version' => 'integer',
             'email_verified_at' => 'datetime',
         ];
     }
@@ -71,6 +73,18 @@ class User extends Authenticatable
     public static function ticketAssignees(): Builder
     {
         return static::query()->where('active', true)->whereIn('role', self::IT_ROLES);
+    }
+
+    /** Also invalidate concurrent requests that save their session after a reset. */
+    public function revokeSessions(): void
+    {
+        $this->increment('session_version');
+        $this->tokens()->delete();
+
+        if (config('session.driver') === 'database') {
+            DB::connection(config('session.connection'))->table(config('session.table'))
+                ->where('user_id', $this->id)->delete();
+        }
     }
 
     public function sendPasswordResetNotification($token): void

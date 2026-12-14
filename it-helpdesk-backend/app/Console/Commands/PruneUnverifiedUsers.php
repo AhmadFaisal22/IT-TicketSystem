@@ -19,6 +19,7 @@ class PruneUnverifiedUsers extends Command
         // that do have a password predate this flow and are left for an
         // administrator to look at.
         $stale = User::query()
+            ->where('active', true) // Keep administrator-disabled accounts blocked.
             ->whereNull('email_verified_at')
             ->whereNull('password')
             ->where('created_at', '<', now()->subHours((int) $this->option('hours')))

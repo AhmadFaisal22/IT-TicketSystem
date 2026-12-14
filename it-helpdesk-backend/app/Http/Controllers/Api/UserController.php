@@ -6,7 +6,9 @@ use App\Http\Controllers\Controller;
 use App\Models\User;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Password as PasswordBroker;
 use Illuminate\Validation\Rules\Password;
 
 class UserController extends Controller
@@ -85,12 +87,12 @@ class UserController extends Controller
 
     public function toggleActive(Request $request, User $user): JsonResponse
     {
-        $user->update(['active' => !$user->active]);
-
-        if (!$user->active) {
-            // End every session now rather than when the tokens expire.
-            $user->tokens()->delete();
-        }
+        DB::transaction(function () use ($user) {
+            $user->update(['active' => !$user->active]);
+            if (!$user->active) {
+                $this->revokeAccess($user);
+            }
+        });
 
         return response()->json($user);
     }
@@ -144,12 +146,14 @@ class UserController extends Controller
             $updateData['password'] = Hash::make($data['password']);
         }
 
-        $user->update($updateData);
-
-        if (!empty($data['password'])) {
-            // Whoever knew the old password must not keep a working session.
-            $user->tokens()->delete();
-        }
+        DB::transaction(function () use ($user, $updateData) {
+            if (isset($updateData['password']) || $updateData['email'] !== $user->email) {
+                $this->revokeAccess($user);
+            } elseif ($updateData['role'] !== $user->role) {
+                $user->revokeSessions();
+            }
+            $user->update($updateData);
+        });
 
         return response()->json($user->load('department'));
     }
@@ -158,7 +162,19 @@ class UserController extends Controller
     {
         abort_if($user->id === $request->user()->id, 422, 'Cannot delete your own account.');
 
-        $user->delete();
+        DB::transaction(function () use ($user) {
+            $this->revokeAccess($user);
+            $user->delete();
+        });
+
         return response()->json(['message' => 'User deleted.']);
+    }
+
+    /** Revoke links under the original email before it can be used again. */
+    private function revokeAccess(User $user): void
+    {
+        $user->revokeSessions();
+        PasswordBroker::deleteToken($user);
+        DB::table('email_verification_tokens')->where('email', $user->email)->delete();
     }
 }
