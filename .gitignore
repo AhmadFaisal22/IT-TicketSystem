@@ -6,8 +6,21 @@ desktop.ini
 # Claude Code local settings (keep .claude/settings.json if you want shared hooks)
 .claude/settings.local.json
 
-# Docker env (has secrets — never commit)
-.env.docker
+# Local credentials and environment overrides at any depth.
+.env
+.env.*
+!.env.example
+!.env.*.example
+.npmrc
+auth.json
+*.pem
+*.key
+*.p12
+*.pfx
+*.sqlite
+*.sqlite-*
+*.sqlite3
+*.sqlite3-*
 
 # Temp / scratch files
 page_source.html

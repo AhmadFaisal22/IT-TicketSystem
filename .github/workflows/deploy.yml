@@ -79,6 +79,18 @@ jobs:
       - name: Checkout code
         uses: actions/checkout@v4
 
+      - name: Check for tracked credentials or local databases
+        working-directory: .
+        run: |
+          sensitive=$(git ls-files -- \
+            ':(glob)**/.env' ':(glob)**/.env.*' ':(glob)**/.npmrc' ':(glob)**/auth.json' \
+            '*.key' '*.pem' '*.p12' '*.pfx' '*.sqlite' '*.sqlite-*' '*.sqlite3' '*.sqlite3-*' \
+            ':(exclude,glob)**/.env.example' ':(exclude,glob)**/.env.*.example')
+          if [[ -n "$sensitive" ]]; then
+            echo "::error::Remove tracked environment overrides, credentials or local databases and rotate exposed secrets."
+            exit 1
+          fi
+
       - name: Setup Node.js 20
         uses: actions/setup-node@v4
         with:
