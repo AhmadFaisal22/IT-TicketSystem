@@ -99,6 +99,7 @@ test('the factory scene loads only on desktop and follows live motion preference
   await page.setViewportSize({ width: 1024, height: 600 })
   const asset = await loaded
   expect(asset.ok()).toBe(true)
+  expect(asset.headers()['content-type']).toMatch(/^image\/svg\+xml\b/)
   await expect(stage).toBeVisible()
   const still = `url("${asset.url()}")`
   await expect(stage).toHaveCSS('background-image', still)
@@ -106,7 +107,8 @@ test('the factory scene loads only on desktop and follows live motion preference
   await expect(stage).toHaveCSS('background-image', `url("${asset.url()}#animate")`)
   await page.emulateMedia({ reducedMotion: 'reduce' })
   await expect(stage).toHaveCSS('background-image', still)
-  expect(requests).toHaveLength(1)
+  // Chromium can request the SVG again when the fragment changes. Both modes must use the same file.
+  expect([...new Set(requests)]).toEqual([asset.url()])
 })
 
 test('dark ticket and inventory lists keep secondary information visible at narrow widths', async ({ page }) => {
