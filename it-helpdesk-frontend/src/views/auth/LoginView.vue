@@ -2,7 +2,7 @@
   <div class="min-h-screen bg-gray-100 lg:grid lg:grid-cols-[minmax(0,11fr)_minmax(0,9fr)]">
 
     <!-- Animated brand panel (desktop only) -->
-    <LoginHeroPanel class="hidden lg:block" />
+    <LoginHeroPanel class="hidden lg:grid" />
 
     <div class="min-h-screen flex items-center justify-center p-4 sm:p-8">
     <div class="pw-auth w-full max-w-sm">

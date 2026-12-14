@@ -80,6 +80,35 @@ test('the login panel keeps its English and Chinese caption on a single line', a
   await expect(caption).toBeHidden()
 })
 
+test('the factory scene loads only on desktop and follows live motion preferences', async ({ page }) => {
+  await page.setViewportSize({ width: 375, height: 812 })
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  await page.route('**/api/auth/providers', route => route.fulfill({ json: { microsoft: false } }))
+  const factory = /\/solar-factory[^/]*\.svg$/
+  const requests: string[] = []
+  page.on('request', request => {
+    if (factory.test(request.url())) requests.push(request.url())
+  })
+  await page.goto('/login')
+  await expect(page.locator('#email')).toBeVisible()
+  const stage = page.locator('.hero-stage')
+  await expect(stage).toBeHidden()
+  expect(requests).toHaveLength(0)
+
+  const loaded = page.waitForResponse(factory)
+  await page.setViewportSize({ width: 1024, height: 600 })
+  const asset = await loaded
+  expect(asset.ok()).toBe(true)
+  await expect(stage).toBeVisible()
+  const still = `url("${asset.url()}")`
+  await expect(stage).toHaveCSS('background-image', still)
+  await page.emulateMedia({ reducedMotion: 'no-preference' })
+  await expect(stage).toHaveCSS('background-image', `url("${asset.url()}#animate")`)
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  await expect(stage).toHaveCSS('background-image', still)
+  expect(requests).toHaveLength(1)
+})
+
 test('dark ticket and inventory lists keep secondary information visible at narrow widths', async ({ page }) => {
   const item = { id: 1, department: { name: 'Operations' }, category: 'hardware', created_at: '2026-04-20T12:00:00Z' }
   const list = { current_page: 1, last_page: 1, total: 1 }
