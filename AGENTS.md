@@ -1,14 +1,14 @@
 # IT HelpDesk — Internal IT Ticketing System
 
 A bilingual (English/Chinese) internal IT ticketing system built with:
-- **Backend**: Laravel 12 + PostgreSQL + Laravel Sanctum + Laravel Socialite
+- **Backend**: Laravel 13 + PostgreSQL + Laravel Sanctum + Laravel Socialite
 - **Frontend**: Vue 3 + Vite + TypeScript + Tailwind CSS + Pinia + vue-i18n
 
 ## Project Structure
 
 ```
 Agentic Workflow/
-├── it-helpdesk-backend/   Laravel 12 REST API
+├── it-helpdesk-backend/   Laravel 13 REST API
 └── it-helpdesk-frontend/  Vue 3 SPA
 ```
 
@@ -74,16 +74,21 @@ Backend runs at http://localhost:8000
 - `comments` — id, ticket_id, user_id, body, is_internal
 - `ticket_histories` — audit trail of changes
 - `notifications` — Laravel DB notifications (type, data, read_at)
+- `security_logs` — admin-only authentication and account history, retained for 90 days by default
 
 ## API Endpoints
 
 ```
-POST /api/auth/login                 → Email + password login
+GET  /api/auth/csrf-cookie           → Initialize CSRF protection
+POST /api/auth/login                 → Start an HttpOnly session with email + password
 GET  /api/auth/providers             → Which sign-in methods are switched on
 GET  /api/auth/redirect/microsoft    → Microsoft OAuth redirect URL (needs ?state=)
-GET  /api/auth/callback/microsoft    → Exchange code for token
+POST /api/auth/callback/microsoft    → Verify code and one-use state, start a session
 GET  /api/auth/me                    → Current user
 POST /api/auth/logout
+PATCH /api/auth/department           → Complete a missing department once
+GET  /api/admin/security-logs        → Admin-only security history
+GET  /api/admin/security-logs/export → Download filtered Excel spreadsheet
 
 GET  /api/tickets                    → List (paginated, filterable)
 POST /api/tickets                    → Create

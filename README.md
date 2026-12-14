@@ -12,7 +12,7 @@ Bilingual (English / 中文) internal IT ticketing system built for **SEG Solar 
 
 ## Clone & Run in 5 Minutes (Windows)
 
-> **Prerequisites:** [Git](https://git-scm.com/downloads) · [PHP 8.2+](https://windows.php.net/download/) · [Composer](https://getcomposer.org/download/) · [Node.js 18+](https://nodejs.org/)
+> **Prerequisites:** [Git](https://git-scm.com/downloads) · [PHP 8.4.x (8.4.28 or later)](https://www.php.net/downloads.php?os=windows&version=8.4) · [Composer](https://getcomposer.org/download/) · [Node.js 26 LTS](https://nodejs.org/)
 
 ### Step 1 — Clone the repository
 
@@ -28,6 +28,7 @@ cd it-helpdesk-backend
 
 # Install PHP dependencies
 composer install
+composer check-platform-reqs
 
 # Create environment file
 copy .env.example .env
@@ -111,7 +112,7 @@ php artisan tinker
 |---------|-------------|
 | **Email + OAuth Login** | Email/password login + optional Microsoft 365 SSO |
 | **Forgot Password** | Email-based reset link flow (like Google's), token expires in 60 min |
-| **Self-Registration** | Email/password sign-up with email-verification code, scoped to a department |
+| **Self-Registration** | Choose a department and set a password through an emailed verification link |
 | **Bilingual** | EN / 中文 toggle per user, persisted to DB |
 | **Ticket Workflow** | Open → In Progress → Pending → Resolved → Closed |
 | **SLA Tracking** | Per-department & per-priority response/resolution deadlines |
@@ -129,9 +130,9 @@ php artisan tinker
 
 | Layer | Technology |
 |-------|-----------|
-| Backend | Laravel 12 · PHP 8.2+ · Sanctum · Socialite |
+| Backend | Laravel 13 · PHP 8.4.x (minimum 8.4.28) · Sanctum · Socialite |
 | Frontend | Vue 3 · Vite · TypeScript · Tailwind CSS · Pinia · vue-i18n |
-| Database | PostgreSQL 14+ (SQLite for local dev) |
+| Database | PostgreSQL (tested on 14 and 18) · SQLite for local development |
 | Auth | Email/Password · Microsoft Azure AD (optional) |
 | Mail | SMTP (Office 365 / Gmail / any provider) |
 
@@ -141,7 +142,7 @@ php artisan tinker
 
 ```
 IT-TicketSystem/
-├── it-helpdesk-backend/          # Laravel 12 REST API
+├── it-helpdesk-backend/          # Laravel 13 REST API
 │   ├── app/
 │   │   ├── Http/Controllers/Api/
 │   │   │   ├── AuthController.php          # Login, OAuth, logout, locale
@@ -187,7 +188,7 @@ IT-TicketSystem/
     └── src/
         ├── api/index.ts            # Axios + all API calls
         ├── stores/
-        │   ├── auth.ts             # Pinia: current user + token
+        │   ├── auth.ts             # Pinia session state
         │   ├── tickets.ts          # Pinia: tickets + types
         │   ├── assets.ts           # Pinia: inventory
         │   └── notifications.ts    # Pinia: notification bell
@@ -199,7 +200,7 @@ IT-TicketSystem/
             ├── auth/
             │   ├── LoginView.vue
             │   ├── RegisterView.vue        # Self-registration
-            │   ├── VerifyEmailView.vue     # Email verification code
+            │   ├── VerifyEmailView.vue     # Verify email and set password
             │   ├── CallbackView.vue        # OAuth callback handler
             │   ├── ForgotPasswordView.vue  # Email form → "Check email" state
             │   └── ResetPasswordView.vue   # Token + new password form
@@ -433,27 +434,57 @@ IT-TicketSystem/
 
 ## API Reference
 
-All endpoints are prefixed with `/api`. Protected routes require `Authorization: Bearer <token>`.
+All endpoints are prefixed with `/api`. The Vue app uses same-origin Laravel
+Sanctum sessions for both password and Microsoft sign-in.
 
 ### Authentication
 
 ```
-POST /api/auth/register               Self-register → sends email verification code
-POST /api/auth/verify-email           Verify email with code
+GET  /api/auth/csrf-cookie            Initialize the browser's CSRF cookie
+POST /api/auth/register               Request an email verification link
+POST /api/auth/verify-email           Verify email and choose a password
 GET  /api/auth/register/departments   Departments list for the sign-up form
 POST /api/auth/login                  Email + password login
 POST /api/auth/forgot-password        Send password reset link
 POST /api/auth/reset-password         Reset password with token
 GET  /api/auth/providers              Which sign-in methods are switched on
 GET  /api/auth/redirect/microsoft     Get Microsoft OAuth URL (needs ?state=)
-GET  /api/auth/callback/microsoft     Exchange OAuth code → token
+POST /api/auth/callback/microsoft     Exchange code and one-use state for a browser session
 
 GET  /api/auth/me          [auth]     Current user
-POST /api/auth/logout      [auth]     Invalidate token
+POST /api/auth/logout      [auth]     End the current session
 PATCH /api/auth/locale     [auth]     Update UI language (en/zh)
+PATCH /api/auth/department [auth]     Set a missing department once
 ```
 
-> Bearer tokens (Laravel Sanctum) expire **3 days** after they are issued.
+This release adds a session version to `users` and creates `security_logs`.
+Back up the database before applying the two migrations. A rollback drops
+the new audit history. Release the API and SPA together and check existing
+environment overrides for the session lifetime and permitted origins.
+
+On the first visit after the upgrade, users sign in again. Login returns
+`{user}` and sets the HttpOnly session cookie. The SPA removes the previous
+`token` entry from local storage. Older `auth_token` bearer credentials are
+rejected. Independently provisioned API tokens retain their existing expiry
+and can still use `Authorization: Bearer <token>`.
+
+The default idle timeout is 480 minutes. Background ticket polling does not
+extend it. Signing out only ends the current browser session. Password resets,
+account deactivation, email or role changes invalidate all sessions for the
+affected user. If sign-out fails while offline, the browser suppresses session
+restoration and offers a retry. Reconnect and confirm before leaving a shared device.
+
+The sign-in origin must match `FRONTEND_URL` or an explicit host and port in
+`SANCTUM_STATEFUL_DOMAINS`. Keep the session cookie host-only on a dedicated
+hostname. The secure cookie flag defaults to true for an HTTPS `APP_URL`.
+The Microsoft Web redirect URI stays at `<FRONTEND_URL>/auth/callback`.
+The Vue callback sends the code and state by POST. The server checks that
+the state belongs to the initiating session and expires it after 10 minutes.
+
+The browser initializes its CSRF cookie before the first write if needed.
+Verification and password reset links carry the token and email in the URL
+fragment. The app clears them from the address bar and still accepts older
+query-string links. Password resets require an active, verified account.
 
 ### Tickets
 
@@ -463,9 +494,14 @@ POST   /api/tickets            [auth]  Create ticket (multipart: supports attach
 GET    /api/tickets/:id        [auth]  Detail + comments + history + attachments
 PUT    /api/tickets/:id        [auth]  Update ticket (title/description/priority/category)
 DELETE /api/tickets/:id        [admin] Delete ticket
-PATCH  /api/tickets/:id/status [auth]  Change status (IT staff)
-PATCH  /api/tickets/:id/assign [auth]  Assign to IT staff
+PATCH  /api/tickets/:id/status [it]    Change status
+PATCH  /api/tickets/:id/assign [it]    Reassign or clear the assignee
 ```
+
+Regular users create tickets for their own active department. If the profile
+has no department, the first submission saves the selection. An administrator
+can change it later. IT staff can create tickets for any active department.
+The initial assignee must be an active IT staff member or administrator.
 
 Query params for `GET /api/tickets`:
 - `status`, `priority`, `department_id`, `assigned_to`, `search`, `sla_breached`, `page`, `per_page` (1–100, default 20)
@@ -481,14 +517,14 @@ DELETE /api/tickets/:id/comments/:cid   [auth]  Delete comment
 ### Admin
 
 ```
+GET  /api/admin/security-logs        [admin]  Filter security events and result counts
+GET  /api/admin/security-logs/export [admin]  Download filtered events as Excel
 GET  /api/users                    [admin]  List all users (paginated)
-GET  /api/users/it-staff           [auth]   IT-department members (ticket assignees)
+GET  /api/users/it-staff           [auth]   Active IT staff and administrators
 GET  /api/users/assignable         [it]     Search active users (asset assignment)
 POST /api/users                    [admin]  Create user
-PUT  /api/users/:id                [admin]  Update user
+PUT  /api/users/:id                [admin]  Update user, including role and department
 DELETE /api/users/:id              [admin]  Delete user
-PATCH /api/users/:id/role          [admin]  Change role
-PATCH /api/users/:id/department    [admin]  Change department
 PATCH /api/users/:id/toggle-active [admin]  Enable / disable account
 
 GET    /api/departments            [auth]   List departments
@@ -500,6 +536,24 @@ GET  /api/sla-policies             [auth]   List SLA policies
 POST /api/sla-policies             [admin]  Create
 DELETE /api/sla-policies/:id       [admin]  Delete
 ```
+
+#### Security log
+
+Open **Admin → Security log** (管理 → 安全日志) to review sign-ins, sign-outs,
+blocked access, account changes, password resets, export events and failed
+queue jobs. Staff and ordinary requesters cannot view or export these events.
+Filter by name or numeric user ID (actor or affected account), exact IP, action,
+result and date range. The screen uses the viewer's timezone. A spreadsheet
+contains all matching rows in UTC, up to 5,000 per export. Narrow the filters
+if there are more matches.
+
+Only account IDs, display names, role changes, timestamps, event type, result
+and the request IP are stored. The log excludes request bodies, credentials
+and exception details. Repeated rate-limit entries from one IP are grouped
+for one minute. IP accuracy depends on the trusted proxy configuration.
+The list and export honor `SECURITY_LOG_RETENTION_DAYS` (default 90) immediately.
+The Laravel scheduler must be running for `helpdesk:prune-security-logs`
+to delete older events at 02:30 UTC each day. Earlier activity is not backfilled.
 
 ### Inventory (Assets)
 
@@ -531,6 +585,9 @@ DELETE /api/asset-locations/:id          [admin]  Delete location
 
 ### Attachments
 
+Ticket, comment and asset uploads accept up to 5 files per request, with a
+limit of 10 MiB per file and 20 MiB combined.
+
 ```
 GET /api/attachments/:id/download   [auth]  Download (authorization mirrors the parent ticket/asset)
 ```
@@ -538,8 +595,8 @@ GET /api/attachments/:id/download   [auth]  Download (authorization mirrors the 
 ### Dashboard & Notifications
 
 ```
-GET /api/dashboard/stats           [auth]  KPIs + chart data
-GET /api/dashboard/sla             [auth]  SLA compliance data
+GET /api/dashboard/stats           [it]    KPIs + chart data
+GET /api/dashboard/sla             [it]    SLA compliance data
 
 GET  /api/notifications            [auth]  List notifications
 GET  /api/notifications/unread-count [auth] Unread count
@@ -553,10 +610,10 @@ PATCH /api/notifications/mark-all-read [auth] Mark all read
 
 ### Prerequisites
 
-- PHP 8.2+ with extensions: `pdo_pgsql`, `pdo_sqlite`, `mbstring`, `openssl`, `xml`
+- PHP 8.4.x (minimum 8.4.28) with `pdo_pgsql`, `pdo_sqlite`, `mbstring`, `openssl`, `xml`, `gd` and `zip`. The locked PhpSpreadsheet release requires PHP below 8.5.
 - Composer
-- Node.js 18+
-- PostgreSQL 14+ (or SQLite for quick local dev)
+- Node.js 26 LTS (see `it-helpdesk-frontend/.nvmrc`)
+- PostgreSQL 18 or SQLite for a new local environment
 
 ### 1 — Backend
 
@@ -565,7 +622,8 @@ cd it-helpdesk-backend
 
 # Install PHP dependencies
 php composer.phar install
-# or: composer install
+php composer.phar check-platform-reqs
+# With a global Composer installation, use composer in place of php composer.phar.
 
 # Copy environment file
 cp .env.example .env
@@ -596,6 +654,31 @@ npm run dev
 # → http://localhost:5173
 ```
 
+#### Browser regression tests
+
+From `it-helpdesk-frontend`, build with Node.js 26 and run the Chromium
+suite. No external Microsoft tenant or mail service is needed.
+
+```bash
+npm ci
+npx playwright install chromium
+npm run build
+npm run test:auth       # Fast checks with simulated API responses
+npm run test:browser    # Also test a real Laravel session on loopback
+```
+
+Set `HELPDESK_CHROMIUM` to an existing Chromium executable to skip the browser installation.
+The full suite requires the PHP CLI with SQLite and the backend Composer
+development dependencies. It uses local ports 4173 and 8793, a fresh temporary
+database and an isolated test account.
+
+For pushes and pull requests targeting `main`, **Actions → CI / Deploy**
+runs PHPUnit on SQLite, PostgreSQL 14 and PostgreSQL 18. A separate job
+checks for tracked local credentials and databases by filename, builds
+the frontend and runs the full browser suite. PostgreSQL services
+are temporary. Failed browser runs attach an HTML report for five days.
+The deployment job remains disabled.
+
 ### 3 — Bootstrap Admin
 
 After first login, promote your account to admin in the DB:
@@ -623,6 +706,10 @@ Copy from `.env.example`. Key variables:
 APP_NAME="IT HelpDesk"
 APP_URL=http://localhost:8000
 FRONTEND_URL=http://localhost:5173        # Used in reset-password email links
+SESSION_DRIVER=database
+SESSION_COOKIE=it_helpdesk_session
+SESSION_LIFETIME=480
+SECURITY_LOG_RETENTION_DAYS=90
 
 # Database — PostgreSQL (production)
 DB_CONNECTION=pgsql
@@ -725,9 +812,10 @@ MAIL_MAILER=log   # Emails written to storage/logs/laravel.log
 | View own tickets | ✅ | ✅ | ✅ |
 | View all tickets | ❌ | ✅ | ✅ |
 | Change ticket status | ❌ | ✅ | ✅ |
-| Assign ticket to IT staff | ❌ | ✅ | ✅ |
+| Reassign a ticket after creation | ❌ | ✅ | ✅ |
 | Write internal notes | ❌ | ✅ | ✅ |
 | Manage users | ❌ | ❌ | ✅ |
+| View and export the security log | ❌ | ❌ | ✅ |
 | Manage departments | ❌ | ❌ | ✅ |
 | Manage SLA policies | ❌ | ❌ | ✅ |
 | View / manage inventory (assets) | ❌ | ✅ | ✅ |
@@ -743,9 +831,14 @@ MAIL_MAILER=log   # Emails written to storage/logs/laravel.log
 
 - Ubuntu 22.04 / Debian 12
 - Nginx
-- PHP 8.2 + FPM
-- PostgreSQL 14+
-- Node.js 18+ (build only)
+- PHP 8.4.x FPM (minimum 8.4.28)
+- A supported PostgreSQL release (18 is covered by CI)
+- Node.js 26 LTS (build only, included in the Docker build stage)
+
+The current Compose file still specifies PostgreSQL 14 for the existing
+database. [Upstream support ended on November 12, 2026](https://www.postgresql.org/support/versioning/).
+Plan a separate database migration with a tested backup and restore before
+public access. Changing the image tag alone cannot upgrade the data directory.
 
 ### Backend
 
@@ -753,6 +846,7 @@ MAIL_MAILER=log   # Emails written to storage/logs/laravel.log
 cd it-helpdesk-backend
 
 composer install --no-dev --optimize-autoloader
+composer check-platform-reqs --no-dev
 cp .env.example .env
 # Fill in APP_KEY, DB_*, MAIL_* (AZURE_* only for Microsoft sign-in)
 php artisan key:generate
@@ -827,9 +921,16 @@ stdout_logfile=/var/log/supervisor/it-helpdesk-worker.log
 
 ### Docker
 
+The API, queue worker and scheduler share the PHP 8.4 FPM image. The deployment
+script pulls current base images on every build. Composer checks the actual
+PHP version and extensions before the image is deployed.
+
 ```bash
-# At repo root
-docker-compose up -d
+# From the configured project root
+docker compose build --pull --no-cache app nginx
+docker compose up -d
+docker compose exec -T app php-fpm -v
+docker compose exec -T app composer check-platform-reqs --no-dev
 ```
 
 See `docker-compose.yml` for port configuration.
