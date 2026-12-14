@@ -39,10 +39,7 @@
       </div>
     </div>
 
-    <div class="hero-copy">
-      <p class="hero-title">{{ t('auth.heroTitle') }}</p>
-      <p class="hero-sub">{{ t('auth.heroSubtitle') }}</p>
-    </div>
+    <p class="hero-copy">{{ t('auth.heroTitle') }}</p>
   </aside>
 </template>
 
@@ -70,14 +67,14 @@ const { t } = useI18n()
     linear-gradient(to right, rgba(255, 255, 255, 0.045) 1px, transparent 1px),
     linear-gradient(to bottom, rgba(255, 255, 255, 0.045) 1px, transparent 1px);
   background-size: 56px 56px;
-  -webkit-mask-image: radial-gradient(ellipse 75% 65% at 50% 46%, #000 0%, transparent 100%);
-  mask-image: radial-gradient(ellipse 75% 65% at 50% 46%, #000 0%, transparent 100%);
+  -webkit-mask-image: radial-gradient(ellipse 75% 65% at center, #000 0%, transparent 100%);
+  mask-image: radial-gradient(ellipse 75% 65% at center, #000 0%, transparent 100%);
 }
 
 .hero-glow {
   position: absolute;
   inset: 0;
-  background: radial-gradient(circle at 50% 46%, rgba(203, 58, 48, 0.3) 0%, rgba(184, 35, 28, 0.1) 32%, transparent 60%);
+  background: radial-gradient(circle at center, rgba(203, 58, 48, 0.3) 0%, rgba(184, 35, 28, 0.1) 32%, transparent 60%);
 }
 
 .hero-top {
@@ -99,7 +96,7 @@ const { t } = useI18n()
 
 .hero-stage {
   position: absolute;
-  inset: 0 0 8% 0;
+  inset: 0;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -175,26 +172,17 @@ const { t } = useI18n()
   left: 2.5rem;
   right: 2.5rem;
   bottom: 2.75rem;
-  max-width: 30rem;
-}
-.hero-title {
-  font-size: 1.625rem;
+  font-size: clamp(1.25rem, 2.25vw, 1.625rem);
   line-height: 1.25;
   font-weight: 600;
   letter-spacing: -0.01em;
-}
-.hero-sub {
-  margin-top: 0.5rem;
-  font-size: 0.875rem;
-  line-height: 1.6;
-  color: rgba(255, 255, 255, 0.6);
+  white-space: nowrap;
 }
 
 .dark .hero {
   background: linear-gradient(160deg, #20334b, #101b2b 55%, #1c2137);
 }
 .dark .hero-label { color: var(--secondary); font-size: 0.875rem; }
-.dark .hero-sub { color: var(--secondary); font-size: 1rem; }
 
 @media (max-height: 600px) {
   .dark .hero-copy { bottom: 1.5rem; }

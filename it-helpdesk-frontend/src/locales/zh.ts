@@ -28,7 +28,6 @@ export default {
     welcomeTitle: '登录 IT 工单系统',
     welcomeSubtitle: '请登录您的账号',
     heroTitle: 'IT 支持，一站搞定。',
-    heroSubtitle: '提交工单、跟进处理进度，随时获得 IT 团队的帮助。',
     email: '邮箱',
     emailPlaceholder: '请输入邮箱',
     password: '密码',

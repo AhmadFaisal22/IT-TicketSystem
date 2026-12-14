@@ -28,7 +28,6 @@ export default {
     welcomeTitle: 'Sign in to IT Ticketing',
     welcomeSubtitle: 'Please sign-in to your account',
     heroTitle: 'IT support, all in one place.',
-    heroSubtitle: 'Send a request, follow its progress and get help from the IT team.',
     email: 'Email',
     emailPlaceholder: 'Enter your email',
     password: 'Password',

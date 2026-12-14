@@ -59,6 +59,27 @@ test('dark sign-in keeps small text legible and respects a saved light preferenc
   await expect(page.locator('select')).toHaveCSS('background-color', input)
 })
 
+test('the login panel keeps its English and Chinese caption on a single line', async ({ page }) => {
+  await page.setViewportSize({ width: 1024, height: 600 })
+  await page.route('**/api/auth/providers', route => route.fulfill({ json: { microsoft: false } }))
+  await page.goto('/login')
+  const caption = page.locator('.hero-copy')
+  async function expectSingleLine(title: string) {
+    await expect(caption).toHaveText(title)
+    await expect(caption).toBeVisible()
+    await page.evaluate(() => document.fonts.ready)
+    expect(await caption.evaluate(el =>
+      el.scrollWidth <= el.clientWidth && el.clientHeight <= Math.ceil(parseFloat(getComputedStyle(el).lineHeight))
+    )).toBe(true)
+  }
+  await expectSingleLine('IT support, all in one place.')
+  await page.getByRole('button', { name: '中文' }).click()
+  await page.getByRole('button', { name: 'Toggle dark mode' }).click()
+  await expectSingleLine('IT 支持，一站搞定。')
+  await page.setViewportSize({ width: 1023, height: 768 })
+  await expect(caption).toBeHidden()
+})
+
 test('dark ticket and inventory lists keep secondary information visible at narrow widths', async ({ page }) => {
   const item = { id: 1, department: { name: 'Operations' }, category: 'hardware', created_at: '2026-04-20T12:00:00Z' }
   const list = { current_page: 1, last_page: 1, total: 1 }
