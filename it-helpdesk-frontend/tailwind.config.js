@@ -1,9 +1,9 @@
 /** @type {import('tailwindcss').Config} */
 
-// "Ember" theme: warm neutral surfaces with one deep-red accent.
+// "Ember" light theme: warm neutral surfaces with one deep-red accent.
 // The stock gray and red scales are re-pointed here, so every existing
 // `gray-*` / `red-*` / `brand-*` utility picks the theme up without edits.
-// Dark-mode equivalents live in the `.dark` cascade in src/assets/main.css.
+// The "Mist" dark palette lives in src/assets/main.css.
 const ember = {
   50: '#fbeeec', // accent tint (active nav, soft badges)
   100: '#f7dcd8',
@@ -39,6 +39,10 @@ export default {
           900: '#1c1917', // primary text
           950: '#131110',
         },
+      },
+      // Keep text-xs and component styles using @apply on the same scale.
+      fontSize: {
+        xs: ['var(--caption-size, 0.75rem)', 'var(--caption-leading, 1rem)'],
       },
       fontFamily: {
         // System stack only: no external font requests, good CJK fallbacks.

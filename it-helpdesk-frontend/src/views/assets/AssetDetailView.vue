@@ -10,12 +10,12 @@
     <!-- Main -->
     <div class="lg:col-span-2 space-y-6">
       <div class="bg-white rounded-card shadow-soft border border-gray-100 p-6">
-        <div class="flex items-start justify-between">
-          <div>
+        <div class="flex items-start justify-between dark:flex-wrap dark:gap-3">
+          <div class="dark:min-w-0 dark:break-words">
             <p class="text-sm font-mono text-red-600">{{ asset.asset_tag }}</p>
             <h1 class="text-xl font-semibold text-gray-800">{{ asset.name || categoryLabel(asset.category) }}</h1>
           </div>
-          <div class="flex gap-2">
+          <div class="flex gap-2 dark:flex-wrap dark:max-sm:[&>*]:px-2">
             <router-link :to="`/assets/create?from=${asset.id}`"
               class="px-3 py-1.5 text-sm border rounded-lg text-gray-700 hover:bg-gray-50">
               {{ t('asset.actions.duplicate') }}
@@ -31,7 +31,7 @@
           </div>
         </div>
 
-        <dl class="grid grid-cols-2 gap-x-6 gap-y-3 mt-5 text-sm">
+        <dl class="grid grid-cols-2 gap-x-6 gap-y-3 mt-5 text-sm dark:break-words">
           <div><dt class="text-gray-400">{{ t('asset.category') }}</dt><dd class="text-gray-800">{{ categoryLabel(asset.category) }}</dd></div>
           <div><dt class="text-gray-400">{{ t('asset.status') }}</dt>
             <dd><span class="px-2 py-0.5 rounded-full text-xs font-medium" :class="statusClass(asset.status)">{{ t(`asset.status_labels.${asset.status}`) }}</span></dd></div>
@@ -141,7 +141,7 @@
                       <span v-if="u.email" class="block truncate text-xs text-gray-500">{{ u.email }}</span>
                     </span>
                     <span class="flex shrink-0 items-center gap-2">
-                      <span v-if="u.role" class="rounded-full bg-gray-100 px-2 py-0.5 text-[11px] font-medium text-gray-600">
+                      <span v-if="u.role" class="rounded-full bg-gray-100 px-2 py-0.5 text-[11px] dark:text-xs font-medium text-gray-600">
                         {{ roleLabel(u.role) }}
                       </span>
                       <CheckIcon v-if="assignTo === u.id" class="h-4 w-4 text-red-600" />

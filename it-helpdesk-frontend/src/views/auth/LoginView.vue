@@ -5,7 +5,7 @@
     <LoginHeroPanel class="hidden lg:block" />
 
     <div class="min-h-screen flex items-center justify-center p-4 sm:p-8">
-    <div class="w-full max-w-sm">
+    <div class="pw-auth w-full max-w-sm">
 
       <!-- Logo (the brand panel carries it on desktop) -->
       <div class="flex items-center gap-3 mb-8 justify-center lg:hidden">
@@ -62,7 +62,7 @@
             class="mt-3 pt-2.5 border-t"
             :class="attemptsLeft <= 1 ? 'border-red-200' : 'border-orange-200'">
             <div class="flex items-center justify-between mb-2">
-              <span class="text-xs opacity-70">{{ t('auth.loginAttempts') }}</span>
+              <span class="text-xs opacity-70 dark:opacity-100">{{ t('auth.loginAttempts') }}</span>
               <span class="text-xs font-semibold"
                 :class="attemptsLeft <= 1 ? 'text-red-700' : attemptsLeft <= 2 ? 'text-orange-600' : 'text-amber-600'">
                 {{ attemptsLeft }} / {{ MAX_ATTEMPTS }} {{ t('auth.attemptsLeft') }}
@@ -188,21 +188,21 @@
         </template>
 
         <!-- Register link -->
-        <div class="mt-6 text-center text-sm text-gray-500">
+        <div class="mt-6 dark:mt-5 text-center text-sm text-gray-500">
           {{ t('auth.noAccount') }}
           <router-link to="/register" class="text-red-600 font-medium hover:text-red-700 transition">{{ t('auth.register') }}</router-link>
         </div>
 
         <!-- Locale + theme toggle -->
-        <div class="mt-8 flex justify-center items-center gap-4 text-sm border-t border-gray-200 pt-6">
+        <div class="mt-8 dark:mt-6 flex justify-center items-center gap-4 text-sm border-t border-gray-200 pt-6 dark:pt-5">
           <ThemeToggle />
-          <span class="text-gray-300">|</span>
+          <span aria-hidden="true" class="text-gray-300">|</span>
           <button
             @click="setLocale('en')"
             :class="locale === 'en' ? 'text-red-600 font-semibold' : 'text-gray-400 hover:text-gray-600'"
             class="transition"
           >English</button>
-          <span class="text-gray-300">|</span>
+          <span aria-hidden="true" class="text-gray-300">|</span>
           <button
             @click="setLocale('zh')"
             :class="locale === 'zh' ? 'text-red-600 font-semibold' : 'text-gray-400 hover:text-gray-600'"

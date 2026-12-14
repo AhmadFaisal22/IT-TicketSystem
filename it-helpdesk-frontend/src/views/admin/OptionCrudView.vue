@@ -1,5 +1,5 @@
 <template>
-  <div class="bg-white rounded-card shadow-soft border border-gray-100 overflow-hidden">
+  <div class="bg-white rounded-card shadow-soft border border-gray-100 overflow-hidden dark:overflow-x-auto">
     <div class="px-6 py-4 border-b flex items-center justify-between">
       <h2 class="font-semibold text-gray-800">{{ t(`admin.assetOptions.${kind}`) }}</h2>
       <button @click="openModal()"

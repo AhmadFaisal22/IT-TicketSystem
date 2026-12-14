@@ -1,6 +1,8 @@
 <template>
   <button
+    type="button"
     @click="theme.toggle()"
+    :aria-pressed="theme.isDark"
     :title="theme.isDark ? 'Switch to light mode' : 'Switch to dark mode'"
     class="pw-theme-toggle relative inline-flex h-6 w-11 flex-shrink-0 items-center rounded-full transition-colors duration-200 focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-600/40"
   >

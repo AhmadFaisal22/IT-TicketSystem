@@ -4,7 +4,7 @@
     <div class="flex items-center justify-between mb-6">
       <div class="inline-flex rounded-btn bg-white border border-gray-200 p-1">
         <button v-for="r in ranges" :key="r.value" @click="range = r.value; loadData()"
-          class="px-3 py-1 rounded-md text-sm font-medium transition"
+          class="px-3 dark:max-[370px]:px-1 py-1 rounded-md text-sm font-medium transition"
           :class="range === r.value
             ? 'bg-gray-100 text-gray-900'
             : 'text-gray-500 hover:text-gray-900'">
@@ -103,13 +103,22 @@ async function loadData() {
 
 const theme = useThemeStore()
 
-// Ember palette for charts. Light and dark differ so marks keep their
-// contrast against the panel colour in both themes.
-const palette = computed(() => theme.isDark
-  ? { accent: '#e04a40', ok: '#4ade80', warn: '#fbbf24', info: '#7aa2ff', neutral: '#6b655f',
-      text: '#a8a29e', strong: '#f5f3f0', grid: '#2b2825', panel: '#1b1917' }
-  : { accent: '#b8231c', ok: '#15803d', warn: '#b45309', info: '#1d4ed8', neutral: '#a8a29e',
-      text: '#57534e', strong: '#1c1917', grid: '#e8e5df', panel: '#ffffff' })
+// ApexCharts needs resolved colours when it draws its SVGs. Read the same
+// dark tokens as the cards and status badges each time the theme changes.
+const palette = computed(() => {
+  if (!theme.isDark) {
+    return { accent: '#b8231c', ok: '#15803d', warn: '#b45309', info: '#1d4ed8', neutral: '#a8a29e',
+      text: '#57534e', strong: '#1c1917', grid: '#e8e5df', panel: '#ffffff' }
+  }
+  const styles = getComputedStyle(document.documentElement)
+  const color = (name: string) => styles.getPropertyValue('--' + name).trim()
+  return {
+    accent: color('accent'), ok: color('ok'), warn: color('warn'), info: color('info'),
+    neutral: color('muted'), text: color('secondary'), strong: color('heading'),
+    grid: color('line'), panel: color('panel'),
+  }
+})
+const labelSize = computed(() => theme.isDark ? '13px' : '12px')
 
 // ApexCharts defaults to dark text; follow the app theme so legends/axes
 // stay readable in dark mode.
@@ -179,7 +188,7 @@ const statusOptions = computed(() => ({
           total: {
             show: true,
             label: t('ticket.status'),
-            fontSize: '12px',
+            fontSize: labelSize.value,
             color: palette.value.text,
             formatter: (w: any) => w.globals.seriesTotals.reduce((a: number, b: number) => a + b, 0),
           },
@@ -201,7 +210,7 @@ const priorityOptions = computed(() => ({
   plotOptions: { bar: { distributed: true, borderRadius: 4, borderRadiusApplication: 'end', columnWidth: '50%', dataLabels: { position: 'top' } } },
   fill: { type: 'solid' },
   grid: gridStyle.value,
-  dataLabels: { enabled: true, offsetY: -20, style: { fontSize: '12px', fontWeight: 600, colors: [palette.value.text] } },
+  dataLabels: { enabled: true, offsetY: -20, style: { fontSize: labelSize.value, fontWeight: 600, colors: [palette.value.text] } },
   legend: { show: false },
 }))
 
@@ -222,9 +231,24 @@ const deptOptions = computed(() => ({
   colors: [palette.value.accent],
   fill: { type: 'solid' },
   grid: gridStyle.value,
-  dataLabels: { enabled: true, offsetY: -20, style: { fontSize: '12px', fontWeight: 600, colors: [palette.value.text] } },
+  dataLabels: { enabled: true, offsetY: -20, style: { fontSize: labelSize.value, fontWeight: 600, colors: [palette.value.text] } },
   plotOptions: { bar: { borderRadius: 4, borderRadiusApplication: 'end', columnWidth: '40%', dataLabels: { position: 'top' } } },
 }))
 
 onMounted(loadData)
 </script>
+
+<style scoped>
+.dark .pw-card :deep(.apexcharts-tooltip.apexcharts-theme-dark) {
+  --apx-tt-bg: var(--field);
+  --apx-tt-border: var(--stroke);
+  --apx-tt-color: var(--heading);
+  --apx-tt-color-muted: var(--secondary);
+}
+.dark .pw-card :deep(.apexcharts-xaxistooltip),
+.dark .pw-card :deep(.apexcharts-yaxistooltip) {
+  --apx-axt-bg: var(--field);
+  --apx-axt-border: var(--stroke);
+  --apx-axt-color: var(--heading);
+}
+</style>

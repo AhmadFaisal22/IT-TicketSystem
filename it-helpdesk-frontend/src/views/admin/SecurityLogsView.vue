@@ -9,7 +9,8 @@
         <button type="button" class="control" :aria-label="label('refresh')" :title="label('refresh')" :disabled="loading" @click="load(page)">
           <ArrowPathIcon class="size-4" :class="{ 'animate-spin': loading }" />
         </button>
-        <button type="button" class="control primary" :disabled="loading || exporting || !total || overLimit || dirty || !!error" @click="download">
+        <button type="button" class="control primary border-brand-600 bg-brand-600 text-white hover:bg-brand-700"
+          :disabled="loading || exporting || !total || overLimit || dirty || !!error" @click="download">
           <ArrowDownTrayIcon class="size-4" /> {{ label(exporting ? 'exporting' : 'export') }}
         </button>
       </div>
@@ -266,11 +267,14 @@ onUnmounted(() => pending?.abort())
   @apply inline-flex items-center justify-center gap-1.5 rounded-btn border px-3 py-2 text-sm font-medium transition disabled:cursor-not-allowed disabled:opacity-50;
 }
 .control:not(.primary) {
-  @apply border-gray-200 bg-white text-gray-700 hover:bg-gray-50 dark:border-[#3a3632] dark:bg-[#211e1c] dark:text-[#e2ded8] dark:hover:bg-[#2b2825];
+  @apply border-gray-200 bg-white text-gray-700 hover:bg-gray-50;
 }
-.primary {
-  @apply border-brand-600 bg-brand-600 text-white hover:bg-brand-700;
+.dark .control:not(.primary) {
+  background-color: var(--panel);
+  border-color: var(--stroke);
+  color: var(--body);
 }
+.dark .control:not(.primary):hover { background-color: var(--hover); }
 th, td {
   @apply align-middle md:px-4 md:py-3;
 }

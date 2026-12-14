@@ -16,7 +16,7 @@
           <div class="flex flex-col items-start gap-1 overflow-hidden transition-[max-width,opacity,transform] duration-200 ease-out"
             :class="collapsed ? 'lg:max-w-0 lg:opacity-0 lg:-translate-x-1' : 'lg:max-w-48 lg:opacity-100 lg:translate-x-0'">
             <AppLogo class="h-7" />
-            <span class="font-semibold text-[11px] leading-none tracking-wide whitespace-nowrap text-gray-500">IT Ticketing System</span>
+            <span class="font-semibold text-[11px] dark:text-xs leading-none tracking-wide whitespace-nowrap text-gray-500">IT Ticketing System</span>
           </div>
           <!-- Mobile close -->
           <button @click="sidebarOpen = false"

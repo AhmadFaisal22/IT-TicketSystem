@@ -85,7 +85,7 @@
         <div class="space-y-4 mb-6">
           <div v-for="comment in comments" :key="comment.id"
             class="flex gap-3"
-            :class="comment.is_internal ? 'opacity-75' : ''">
+            :class="comment.is_internal ? 'opacity-75 dark:opacity-100' : ''">
             <div class="w-8 h-8 rounded-full bg-red-100 flex items-center justify-center text-sm font-bold text-red-700 flex-shrink-0">
               {{ comment.user.name[0]?.toUpperCase() }}
             </div>

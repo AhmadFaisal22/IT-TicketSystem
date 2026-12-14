@@ -2,7 +2,8 @@
   <div>
     <!-- Toolbar -->
     <div class="bg-white rounded-card shadow-soft border border-gray-100 p-4 mb-4">
-      <div class="grid grid-cols-2 lg:flex lg:flex-wrap gap-3 lg:items-center">
+      <div class="grid grid-cols-2 lg:flex lg:flex-wrap gap-3 lg:items-center
+                  dark:max-sm:[&>select]:px-2 dark:max-[360px]:[&>select]:col-span-2">
         <input v-model="filters.search" @input="debouncedFilter" :placeholder="t('asset.search')"
           class="col-span-2 lg:flex-1 lg:min-w-48 px-3 py-2 border border-gray-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-brand-500" />
 
@@ -60,7 +61,7 @@
     </div>
 
     <!-- List -->
-    <div class="bg-white rounded-card shadow-soft border border-gray-100 overflow-hidden">
+    <div class="pw-list bg-white rounded-card shadow-soft border border-gray-100 overflow-hidden">
       <div v-if="store.loading" class="p-8 text-center text-gray-400">
         <div class="w-8 h-8 border-4 border-red-600 border-t-transparent rounded-full animate-spin mx-auto mb-2"></div>
         {{ t('common.loading') }}
@@ -75,7 +76,7 @@
 
       <template v-else>
         <!-- Mobile cards -->
-        <div class="md:hidden divide-y divide-gray-100">
+        <div class="pw-list-cards md:hidden divide-y divide-gray-100">
           <div v-for="a in store.assets" :key="a.id"
             @click="$router.push(`/assets/${a.id}`)"
             class="p-4 hover:bg-gray-50 active:bg-gray-100 cursor-pointer transition">

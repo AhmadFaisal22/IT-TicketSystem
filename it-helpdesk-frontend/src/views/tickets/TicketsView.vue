@@ -30,12 +30,12 @@
           </option>
         </select>
 
-        <div class="flex items-center gap-2 lg:w-auto">
+        <div class="flex items-center gap-2 lg:w-auto dark:min-w-0">
           <input v-model="filters.date_from" @change="onFilterChange" type="date"
-            :max="filters.date_to || undefined" :title="t('ticket.dateFrom')" class="pw-input flex-1 lg:w-auto" />
+            :max="filters.date_to || undefined" :title="t('ticket.dateFrom')" class="pw-input flex-1 lg:w-auto dark:min-w-0 dark:max-sm:px-1" />
           <span class="text-gray-400 text-sm shrink-0">–</span>
           <input v-model="filters.date_to" @change="onFilterChange" type="date"
-            :min="filters.date_from || undefined" :title="t('ticket.dateTo')" class="pw-input flex-1 lg:w-auto" />
+            :min="filters.date_from || undefined" :title="t('ticket.dateTo')" class="pw-input flex-1 lg:w-auto dark:min-w-0 dark:max-sm:px-1" />
         </div>
 
         <button v-if="hasActiveFilters" @click="resetFilters"
@@ -51,7 +51,7 @@
     </BaseCard>
 
     <!-- Tickets list -->
-    <BaseCard :padded="false" class="overflow-hidden">
+    <BaseCard :padded="false" class="pw-list overflow-hidden">
 
       <!-- Loading -->
       <div v-if="ticketStore.loading" class="p-8 text-center text-gray-400">
@@ -72,7 +72,7 @@
 
       <template v-else>
         <!-- Mobile cards -->
-        <div class="md:hidden divide-y divide-gray-100">
+        <div class="pw-list-cards md:hidden divide-y divide-gray-100">
           <div v-for="ticket in ticketStore.tickets" :key="ticket.id"
             @click="$router.push(`/tickets/${ticket.id}`)"
             class="p-4 hover:bg-gray-50 active:bg-gray-100 cursor-pointer transition">

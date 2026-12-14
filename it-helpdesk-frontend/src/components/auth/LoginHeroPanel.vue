@@ -190,6 +190,18 @@ const { t } = useI18n()
   color: rgba(255, 255, 255, 0.6);
 }
 
+.dark .hero {
+  background: linear-gradient(160deg, #20334b, #101b2b 55%, #1c2137);
+}
+.dark .hero-label { color: var(--secondary); font-size: 0.875rem; }
+.dark .hero-sub { color: var(--secondary); font-size: 1rem; }
+
+@media (max-height: 600px) {
+  .dark .hero-copy { bottom: 1.5rem; }
+  .dark .hero-top { top: 1.5rem; }
+  .dark .hero-stage { scale: 0.82; }
+}
+
 @keyframes spin {
   to { rotate: 360deg; }
 }
