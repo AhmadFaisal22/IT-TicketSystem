@@ -25,7 +25,7 @@ concurrency:
 # ──────────────────────────────────────────────────────────────────────────────
 jobs:
   test-backend:
-    name: PHPUnit — Laravel 12
+    name: PHPUnit — Laravel 13
     runs-on: ubuntu-latest
     defaults:
       run:
@@ -35,13 +35,15 @@ jobs:
       - name: Checkout code
         uses: actions/checkout@v4
 
-      - name: Setup PHP 8.2
+      - name: Setup PHP 8.4
         uses: shivammathur/setup-php@v2
         with:
-          php-version: '8.2'
+          php-version: '8.4'
           extensions: pdo, pdo_sqlite, pdo_pgsql, mbstring, openssl, xml, gd, zip, bcmath, intl
           tools: composer:v2
           coverage: none
+        env:
+          update: 'true'
 
       - name: Cache Composer packages
         uses: actions/cache@v4
@@ -51,8 +53,10 @@ jobs:
           restore-keys: |
             composer-${{ runner.os }}-
 
-      - name: Install Composer dependencies
-        run: composer install --prefer-dist --no-progress --no-interaction
+      - name: Install and verify Composer dependencies
+        run: |
+          composer install --prefer-dist --no-progress --no-interaction
+          composer check-platform-reqs
 
       - name: Create test environment
         run: |
@@ -119,7 +123,7 @@ jobs:
 # job failed with "Error: missing server host" on every run.
 #
 # Deploy manually instead (server: seg@appserver):
-#     cd /opt/docker/helpdesk-inventory && sudo git pull && sudo ./deploy.sh
+#     cd /opt/docker/helpdesk-inventory && sudo git pull && sudo bash ./deploy.sh
 #
 # To restore push-to-deploy: install a self-hosted runner ON the server
 # (repo Settings → Actions → Runners → New self-hosted runner), then
@@ -165,7 +169,7 @@ jobs:
         run: |
           if [ "$RESULT_TESTS" = "success" ] && [ "$RESULT_BUILD" = "success" ]; then
             EMOJI="✅"
-            STATUS="CI PASSED — ready to deploy (run ./deploy.sh on the server)"
+            STATUS="CI PASSED — ready to deploy (run bash ./deploy.sh on the server)"
           else
             EMOJI="❌"
             STATUS="CI FAILED (tests: ${RESULT_TESTS}, build: ${RESULT_BUILD})"

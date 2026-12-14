@@ -1,32 +1,15 @@
 # Dev / CLI image: run composer + `php artisan test` locally without installing PHP on the host.
-# Mirrors the production extension set (docker/Dockerfile.php) and adds pdo_sqlite for the
-# in-memory test database (phpunit.xml uses sqlite :memory:). Source is bind-mounted at runtime,
-# so this image is not rebuilt on code changes — only when extensions/tooling change.
-FROM php:8.2-cli-alpine
+# Mirrors docker/Dockerfile.php. PHP 8.4 Alpine includes mbstring, OPcache
+# and pdo_sqlite for the in-memory test database. Source is mounted at runtime.
+FROM php:8.4-cli-alpine
 
-RUN apk add --no-cache \
-    postgresql-dev \
-    sqlite-dev \
-    libzip-dev \
-    oniguruma-dev \
-    libpng-dev \
-    freetype-dev \
-    libjpeg-turbo-dev \
-    icu-dev \
-    git \
-    $PHPIZE_DEPS \
- && docker-php-ext-configure gd --with-freetype --with-jpeg \
- && docker-php-ext-install \
-        pdo_pgsql \
-        pgsql \
-        pdo_sqlite \
-        mbstring \
-        zip \
-        bcmath \
-        pcntl \
-        gd \
-        intl \
- && apk del $PHPIZE_DEPS
+RUN apk add --no-cache git libpq libzip libpng freetype libjpeg-turbo icu-libs \
+    && apk add --no-cache --virtual .build-deps \
+        postgresql-dev libzip-dev libpng-dev freetype-dev libjpeg-turbo-dev \
+        icu-dev linux-headers $PHPIZE_DEPS \
+    && docker-php-ext-configure gd --with-freetype --with-jpeg \
+    && docker-php-ext-install pdo_pgsql pgsql zip bcmath pcntl gd intl \
+    && apk del .build-deps
 
 COPY --from=composer:2 /usr/bin/composer /usr/bin/composer
 

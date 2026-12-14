@@ -3,7 +3,7 @@
 # IT HelpDesk — manual production deploy (run ON the server)
 #
 #   ssh seg@appserver
-#   cd /opt/docker/helpdesk-inventory && sudo ./deploy.sh
+#   cd /opt/docker/helpdesk-inventory && sudo bash ./deploy.sh
 #
 # Mirrors the steps in .github/workflows/deploy.yml. The server is
 # LAN-only, so GitHub-hosted runners cannot SSH in — until a
@@ -17,7 +17,8 @@ git fetch --prune origin
 git reset --hard origin/main
 
 echo "── 2/7 Rebuild images (php + nginx/SPA) ──────────"
-docker compose build --no-cache app nginx
+# Refresh base images as well as rebuilding the application layers.
+docker compose build --pull --no-cache app nginx
 
 echo "── 3/7 Restart containers ────────────────────────"
 docker compose up -d --remove-orphans
@@ -30,9 +31,11 @@ until docker compose exec -T app php -r "echo 'ok';" 2>/dev/null | grep -q ok; d
   sleep 2
 done
 
-echo "── 5/7 Composer install ──────────────────────────"
+echo "── 5/7 Verify PHP and install dependencies ───────"
+docker compose exec -T app php-fpm -v
 docker compose exec -T app composer install \
   --prefer-dist --no-dev --no-progress --no-interaction --optimize-autoloader
+docker compose exec -T app composer check-platform-reqs --no-dev
 
 echo "── 6/7 Migrate + rebuild caches ──────────────────"
 docker compose exec -T app php artisan migrate --force
