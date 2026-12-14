@@ -5,6 +5,7 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
+import { ticketStatusTones } from '@/constants/ticketStatus'
 
 const props = withDefaults(defineProps<{
   kind?: 'status' | 'priority'
@@ -14,14 +15,6 @@ const props = withDefaults(defineProps<{
 const { t } = useI18n()
 
 // Tone classes are defined in main.css and switch colour with the theme.
-const statusMap: Record<string, string> = {
-  open: 'pw-tone-danger',
-  in_progress: 'pw-tone-info',
-  pending: 'pw-tone-warn',
-  resolved: 'pw-tone-ok',
-  closed: 'pw-tone-neutral',
-}
-
 const priorityMap: Record<string, string> = {
   critical: 'pw-tone-danger',
   high: 'pw-tone-warn',
@@ -30,7 +23,7 @@ const priorityMap: Record<string, string> = {
 }
 
 const cls = computed(() =>
-  (props.kind === 'priority' ? priorityMap : statusMap)[props.value] || 'pw-tone-neutral'
+  (props.kind === 'priority' ? priorityMap : ticketStatusTones)[props.value] || 'pw-tone-neutral'
 )
 
 const label = computed(() => t(`ticket.${props.value}`))

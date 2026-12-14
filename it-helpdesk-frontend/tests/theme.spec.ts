@@ -114,15 +114,95 @@ test('dashboard charts follow a live theme switch and metrics fit on mobile', as
     '/api/dashboard/sla': { overall_compliance: 95 },
   })
   await page.goto('/')
-  const label = page.locator('.apexcharts-datalabel-label').first()
+  const label = page.locator('.apexcharts-datalabels text').first()
+  const open = page.locator('.status-ring circle').first()
   const toggle = page.getByRole('button', { name: 'Toggle dark mode' })
+  await expect(open).toHaveCSS('stroke', 'rgb(255, 161, 152)')
   await expect(label).toHaveCSS('fill', secondary)
   await toggle.click()
+  await expect(open).toHaveCSS('stroke', 'rgb(185, 28, 28)')
   await expect(label).toHaveCSS('fill', 'rgb(87, 83, 78)')
   await toggle.click()
   await expect(label).toHaveCSS('fill', secondary)
   await page.setViewportSize({ width: 320, height: 740 })
+  await expect(page.locator('.apexcharts-xaxis-texts-g')).toContainText('Low')
   const compliance = page.getByText('95%', { exact: true })
   await expect(compliance).toBeVisible()
   expect(await compliance.evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true)
+})
+
+test('the ticket status ring exposes counts, shares and keyboard links to filtered lists', async ({ page }) => {
+  await mockAdmin(page, {
+    '/api/dashboard/stats': { status_counts: { open: 2, in_progress: 1, pending: 1, resolved: 3, closed: 3 } },
+    '/api/tickets': { current_page: 1, last_page: 1, total: 0, data: [] },
+  })
+  await page.goto('/')
+  const ring = page.locator('.status-ring')
+  const legend = page.getByRole('navigation', { name: 'Tickets by Status' })
+  const progress = legend.getByRole('link', { name: /In Progress/ })
+  await expect(legend.getByRole('link')).toHaveCount(5)
+  await expect(ring.locator('circle')).toHaveCount(5)
+  await expect(ring.locator('strong')).toHaveText('10')
+  await expect(progress).toContainText('10%')
+  await legend.getByRole('link', { name: /Resolved/ }).hover()
+  await expect(ring.locator('strong')).toHaveText('3')
+  await expect(ring).toContainText('Resolved')
+  await page.mouse.move(0, 0)
+  await expect(ring).toContainText('Total tickets')
+  await progress.focus()
+  await expect(ring).toContainText('In Progress')
+  await progress.press('Enter')
+  await expect(page).toHaveURL(/\/tickets\?status=in_progress$/)
+  await expect(page.locator('main select').first()).toHaveValue('in_progress')
+})
+
+test('the status ring handles empty, single and very small shares on a Chinese phone layout', async ({ page }) => {
+  await page.setViewportSize({ width: 375, height: 812 })
+  await page.addInitScript(() => localStorage.setItem('locale', 'zh'))
+  const stats: { status_counts: Record<string, number> | [] } = { status_counts: [] }
+  await mockAdmin(page, { '/api/dashboard/stats': stats })
+  await page.goto('/')
+  const ring = page.locator('.status-ring')
+  const legend = page.getByRole('navigation', { name: '按状态统计' })
+  await expect(ring.locator('strong')).toHaveText('0')
+  await expect(legend.getByText('—', { exact: true })).toHaveCount(5)
+  stats.status_counts = { resolved: 4 }
+  await page.reload()
+  await expect(ring.locator('strong')).toHaveText('4')
+  await expect(ring.locator('circle')).toHaveCount(1)
+  await expect(ring.locator('circle')).not.toHaveAttribute('stroke-dasharray')
+  await expect(legend.getByRole('link', { name: /已解决/ })).toContainText('100%')
+  stats.status_counts = { resolved: 10000, open: 1 }
+  await page.reload()
+  await expect(ring.locator('strong')).toHaveText('10,001')
+  await expect(legend.getByRole('link', { name: /待处理/ })).toContainText('<0.1%')
+  await expect(legend.getByRole('link', { name: /已解决/ })).toContainText('>99.9%')
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(375)
+})
+
+test('dense trends leave space between dates and long department names remain readable', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 740 })
+  const department = 'Operations and Facilities Management'
+  const trends = Array.from({ length: 90 }, (_, i) => ({
+    date: new Date(Date.UTC(2026, 0, i + 1)).toISOString().slice(0, 10),
+    created: i % 5, resolved: i % 3,
+  }))
+  await mockAdmin(page, {
+    '/api/dashboard/stats': {
+      trends, status_counts: { open: 2 },
+      department_counts: [
+        { department: { id: 1, name: 'Finance' }, count: 2 },
+        { department: { id: 2, name: department }, count: 5 },
+      ],
+    },
+  })
+  await page.goto('/')
+  const first = page.locator('.department-bars li').first()
+  await expect(first).toContainText(department)
+  expect(await first.evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true)
+  const labels = page.locator('.apexcharts-xaxis-texts-g text')
+  await expect.poll(() => labels.evaluateAll(nodes => {
+    const dates = nodes.filter(n => n.textContent?.trim()).map(n => n.getBoundingClientRect())
+    return dates.length >= 2 && dates.every((box, i) => !i || box.left > dates[i - 1].right)
+  })).toBe(true)
 })
