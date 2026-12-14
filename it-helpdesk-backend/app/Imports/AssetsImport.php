@@ -6,6 +6,7 @@ use App\Models\Asset;
 use App\Models\AssetCategory;
 use App\Support\AssetCategories;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\DB;
 use Maatwebsite\Excel\Concerns\ToCollection;
 use Maatwebsite\Excel\Concerns\WithHeadingRow;
 
@@ -36,7 +37,8 @@ class AssetsImport implements ToCollection, WithHeadingRow
                 continue;
             }
 
-            Asset::create([
+            // Do not expose a temporary tag if the automatic tag cannot be saved.
+            DB::transaction(fn () => Asset::create([
                 'asset_tag'     => $tag !== '' ? $tag : null, // null -> auto-generated fallback
                 'name'          => $name !== '' ? $name : null,
                 'last_name'     => $row['last_name'] ?? null,
@@ -47,7 +49,7 @@ class AssetsImport implements ToCollection, WithHeadingRow
                 'serial_number' => $serial ?: null,
                 'status'        => in_array($row['status'] ?? null, AssetCategories::STATUSES, true) ? $row['status'] : 'in_stock',
                 'location'      => $row['location'] ?? null,
-            ]);
+            ]));
             $this->created++;
         }
     }

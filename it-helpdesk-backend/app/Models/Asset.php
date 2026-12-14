@@ -8,11 +8,14 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\MorphMany;
+use Illuminate\Support\Str;
 
 class Asset extends Model
 {
     use HasFactory;
     use HasOptimisticLock;
+
+    private bool $needsTag = false;
 
     protected $fillable = [
         'asset_tag', 'last_name', 'first_name', 'name', 'category', 'manufacturer', 'model',
@@ -30,16 +33,28 @@ class Asset extends Model
     protected static function booted(): void
     {
         static::creating(function (Asset $asset) {
-            if (empty($asset->asset_tag)) {
-                $asset->asset_tag = static::generateTag();
+            if (blank($asset->asset_tag)) {
+                $asset->needsTag = true;
+                $asset->asset_tag = 'pending-'.Str::uuid();
             }
         });
-    }
 
-    private static function generateTag(): string
-    {
-        $last = static::max('id') ?? 0;
-        return 'AST-' . str_pad($last + 1, 5, '0', STR_PAD_LEFT);
+        static::created(function (Asset $asset) {
+            if (!$asset->needsTag) {
+                return;
+            }
+
+            // The database allocates an independent id for each concurrent insert.
+            // Keep manually assigned tags, including ones in the automatic range.
+            $base = 'AST-'.str_pad((string) $asset->id, 5, '0', STR_PAD_LEFT);
+            $tag = $base;
+            for ($n = 1; static::where('asset_tag', $tag)->exists(); $n++) {
+                $tag = $base.'-'.$n;
+            }
+            $asset->asset_tag = $tag;
+            $asset->saveQuietly();
+            $asset->needsTag = false;
+        });
     }
 
     public function assignee(): BelongsTo

@@ -32,20 +32,22 @@ class TicketNumberTest extends TestCase
         $a = $this->makeTicket();
         $b = $this->makeTicket();
 
-        $this->assertSame('TKT-00001', $a->ticket_number);
-        $this->assertSame('TKT-00002', $b->ticket_number);
+        $this->assertSame(sprintf('TKT-%05d', $a->id), $a->ticket_number);
+        $this->assertSame(sprintf('TKT-%05d', $b->id), $b->ticket_number);
+        $this->assertNotSame($a->ticket_number, $b->ticket_number);
         // Stored value matches the in-memory value (no stale temp placeholder).
-        $this->assertDatabaseHas('tickets', ['id' => $b->id, 'ticket_number' => 'TKT-00002']);
+        $this->assertDatabaseHas('tickets', ['id' => $b->id, 'ticket_number' => $b->ticket_number]);
     }
 
     public function test_ticket_number_is_not_reused_after_the_latest_is_deleted(): void
     {
-        $a = $this->makeTicket();   // id 1 -> TKT-00001
-        $b = $this->makeTicket();   // id 2 -> TKT-00002
-        $b->delete();               // max(id) drops back to 1
+        $this->makeTicket();
+        $b = $this->makeTicket();
+        $b->delete();
+        $c = $this->makeTicket();
 
-        $c = $this->makeTicket();   // id 3 -> must be TKT-00003, NOT TKT-00002
-
-        $this->assertSame('TKT-00003', $c->ticket_number);
+        $this->assertGreaterThan($b->id, $c->id);
+        $this->assertNotSame($b->ticket_number, $c->ticket_number);
+        $this->assertSame(sprintf('TKT-%05d', $c->id), $c->ticket_number);
     }
 }

@@ -30,8 +30,27 @@ class AssetTest extends TestCase
         $a = Asset::factory()->create();
         $b = Asset::factory()->create();
 
-        $this->assertSame('AST-00001', $a->asset_tag);
-        $this->assertSame('AST-00002', $b->asset_tag);
+        $this->assertSame(sprintf('AST-%05d', $a->id), $a->asset_tag);
+        $this->assertSame(sprintf('AST-%05d', $b->id), $b->asset_tag);
+        $this->assertGreaterThan($a->id, $b->id);
+        $this->assertSame($b->asset_tag, $b->fresh()->asset_tag);
+
+        $b->delete();
+        $c = Asset::factory()->create();
+        $this->assertGreaterThan($b->id, $c->id);
+        $this->assertNotSame($b->asset_tag, $c->asset_tag);
+        $this->assertSame(sprintf('AST-%05d', $c->id), $c->asset_tag);
+    }
+
+    public function test_automatic_tags_respect_manually_reserved_asset_tags(): void
+    {
+        $reserved = Asset::factory()->create(['asset_tag' => 'MANUAL']);
+        $reserved->update(['asset_tag' => sprintf('AST-%05d', $reserved->id + 1)]);
+        $automatic = Asset::factory()->create();
+
+        $this->assertNotSame($reserved->asset_tag, $automatic->asset_tag);
+        $this->assertSame($reserved->asset_tag, $reserved->fresh()->asset_tag);
+        $this->assertStringStartsWith(sprintf('AST-%05d', $automatic->id), $automatic->fresh()->asset_tag);
     }
 
     public function test_asset_belongs_to_assignee_and_user_has_assigned_assets(): void
