@@ -96,12 +96,13 @@
 <script setup lang="ts">
 import AppLogo from '@/components/ui/AppLogo.vue'
 import { ref, onMounted } from 'vue'
-import { useRoute } from 'vue-router'
+import { useRouter } from 'vue-router'
+import { consumeEmailLink } from '@/utils/emailLink'
 import { EyeIcon, EyeSlashIcon } from '@heroicons/vue/24/outline'
 import { authApi } from '@/api'
 import { PASSWORD_HINT, PASSWORD_MIN_LENGTH, passwordProblem } from '@/utils/passwordPolicy'
 
-const route = useRoute()
+const router = useRouter()
 
 const state   = ref<'form' | 'success' | 'failure'>('form')
 const message = ref('')
@@ -116,8 +117,9 @@ const errors               = ref<Record<string, string[]>>({})
 const genericError         = ref('')
 
 onMounted(() => {
-  token.value = (route.query.token as string) ?? ''
-  email.value = (route.query.email as string) ?? ''
+  const link = consumeEmailLink(router)
+  token.value = link.token
+  email.value = link.email
 
   if (!token.value || !email.value) {
     state.value = 'failure'

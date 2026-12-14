@@ -137,7 +137,8 @@ class RegisterController extends Controller
         );
 
         $frontend = rtrim(config('app.frontend_url', 'http://localhost:5173'), '/');
-        $url = $frontend . '/verify-email?token=' . $plainToken . '&email=' . urlencode($user->email);
+        // Keep the secret out of the initial HTTP request and proxy access logs.
+        $url = $frontend . '/verify-email#' . http_build_query(['token' => $plainToken, 'email' => $user->email]);
 
         $user->notify(new VerifyEmailNotification($url));
     }

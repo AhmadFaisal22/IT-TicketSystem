@@ -76,7 +76,7 @@ class User extends Authenticatable
     public function sendPasswordResetNotification($token): void
     {
         $frontend = rtrim(config('app.frontend_url', 'http://localhost:5173'), '/');
-        $url = $frontend . '/reset-password?token=' . $token . '&email=' . urlencode($this->email);
+        $url = $frontend . '/reset-password#' . http_build_query(['token' => $token, 'email' => $this->email]);
         $this->notify(new ResetPasswordNotification($url));
     }
 }

@@ -47,7 +47,9 @@ class RegistrationFlowTest extends TestCase
     {
         $params = [];
         Notification::assertSentTo($user, VerifyEmailNotification::class, function ($notification) use ($user, &$params) {
-            parse_str((string) parse_url($notification->toMail($user)->actionUrl, PHP_URL_QUERY), $params);
+            $url = $notification->toMail($user)->actionUrl;
+            $this->assertNull(parse_url($url, PHP_URL_QUERY));
+            parse_str((string) parse_url($url, PHP_URL_FRAGMENT), $params);
 
             return true;
         });

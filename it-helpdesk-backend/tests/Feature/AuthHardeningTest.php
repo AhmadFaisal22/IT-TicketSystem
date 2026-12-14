@@ -3,14 +3,35 @@
 namespace Tests\Feature;
 
 use App\Models\User;
+use App\Notifications\ResetPasswordNotification;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Notification;
 use Laravel\Sanctum\Sanctum;
 use Tests\TestCase;
 
 class AuthHardeningTest extends TestCase
 {
     use RefreshDatabase;
+
+    public function test_reset_link_keeps_email_and_token_out_of_http_query(): void
+    {
+        Notification::fake();
+        $user = User::factory()->create(['email' => 'test+mail@example.test', 'email_verified_at' => now()]);
+        $this->postJson('/api/auth/forgot-password', ['email' => $user->email])->assertOk();
+        Notification::assertSentTo($user, ResetPasswordNotification::class, function ($notice) use ($user) {
+            $link = $notice->toMail($user)->actionUrl;
+            $this->assertNull(parse_url($link, PHP_URL_QUERY));
+            parse_str(parse_url($link, PHP_URL_FRAGMENT), $params);
+            $this->assertSame($user->email, $params['email']);
+            $this->assertNotEmpty($params['token']);
+            $this->postJson('/api/auth/reset-password', $params + [
+                'password' => 'Testing#2468', 'password_confirmation' => 'Testing#2468',
+            ])->assertOk();
+
+            return true;
+        });
+    }
 
     private function verifiedUser(array $attributes = []): User
     {

@@ -113,11 +113,12 @@
 <script setup lang="ts">
 import AppLogo from '@/components/ui/AppLogo.vue'
 import { ref, onMounted } from 'vue'
-import { useRoute } from 'vue-router'
+import { useRouter } from 'vue-router'
+import { consumeEmailLink } from '@/utils/emailLink'
 import { authApi } from '@/api'
 import { PASSWORD_HINT, PASSWORD_MIN_LENGTH, passwordProblem } from '@/utils/passwordPolicy'
 
-const route  = useRoute()
+const router = useRouter()
 
 const token              = ref('')
 const emailFromQuery     = ref('')
@@ -131,8 +132,9 @@ const errors             = ref<Record<string, string[]>>({})
 const genericError       = ref('')
 
 onMounted(() => {
-  token.value         = (route.query.token as string) ?? ''
-  emailFromQuery.value = (route.query.email as string) ?? ''
+  const link = consumeEmailLink(router)
+  token.value = link.token
+  emailFromQuery.value = link.email
   if (!token.value || !emailFromQuery.value) {
     invalidLink.value = 'This reset link is missing required parameters. Please request a new one.'
   }
