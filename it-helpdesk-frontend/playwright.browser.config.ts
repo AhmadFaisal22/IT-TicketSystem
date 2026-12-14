@@ -13,7 +13,7 @@ process.env.HELPDESK_BROWSER_PASSWORD ??= randomBytes(24).toString('hex')
 
 export default defineConfig({
   ...base,
-  testMatch: ['auth.spec.ts', 'session.spec.ts'],
+  testMatch: ['auth.spec.ts', 'theme.spec.ts', 'session.spec.ts'],
   workers: 1,
   metadata: { browserDatabase: database },
   webServer: [
