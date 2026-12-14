@@ -11,14 +11,9 @@ use Illuminate\Notifications\Notification;
 
 class NewComment extends Notification implements ShouldQueue
 {
-    use Queueable;
+    use ChecksTicketRecipient, Queueable;
 
     public function __construct(public Ticket $ticket, public Comment $comment) {}
-
-    public function via($notifiable): array
-    {
-        return ['database', 'mail'];
-    }
 
     public function toMail($notifiable): MailMessage
     {

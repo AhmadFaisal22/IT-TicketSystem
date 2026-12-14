@@ -22,6 +22,8 @@ class Ticket extends Model
     ];
 
     protected $casts = [
+        'assigned_to' => 'integer',
+        'created_by' => 'integer',
         'sla_response_due_at' => 'datetime',
         'sla_resolution_due_at' => 'datetime',
         'first_response_at' => 'datetime',

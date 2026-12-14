@@ -18,7 +18,7 @@ class CheckSlaBreaches extends Command
     public function handle(): int
     {
         $now = now();
-        $admins = User::where('role', 'admin')->get();
+        $admins = User::where('role', 'admin')->where('active', true)->get();
 
         // Response SLA: past due with no first response yet.
         $responseBreached = Ticket::where('sla_response_breached', false)
@@ -56,7 +56,7 @@ class CheckSlaBreaches extends Command
     private function notifyBreach(Ticket $ticket, string $type, Collection $admins): void
     {
         $recipients = $admins->concat([$ticket->assignee])
-            ->filter()
+            ->filter(fn (?User $user) => $user?->active && $user->isItStaff())
             ->unique('id')
             ->values();
 

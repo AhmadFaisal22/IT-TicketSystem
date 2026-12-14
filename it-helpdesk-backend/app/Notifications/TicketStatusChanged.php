@@ -10,14 +10,9 @@ use Illuminate\Notifications\Notification;
 
 class TicketStatusChanged extends Notification implements ShouldQueue
 {
-    use Queueable;
+    use ChecksTicketRecipient, Queueable;
 
     public function __construct(public Ticket $ticket, public string $oldStatus) {}
-
-    public function via($notifiable): array
-    {
-        return ['database', 'mail'];
-    }
 
     public function toMail($notifiable): MailMessage
     {

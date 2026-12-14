@@ -18,6 +18,13 @@ class VerifyEmailNotification extends Notification implements ShouldQueue
         return ['mail'];
     }
 
+    public function shouldSend(mixed $notifiable, string $channel): bool
+    {
+        $user = $notifiable->fresh();
+
+        return $user?->active && $user->email_verified_at === null;
+    }
+
     public function toMail(mixed $notifiable): MailMessage
     {
         return (new MailMessage)

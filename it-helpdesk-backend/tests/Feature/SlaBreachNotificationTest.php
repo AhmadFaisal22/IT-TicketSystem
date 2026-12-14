@@ -90,6 +90,19 @@ class SlaBreachNotificationTest extends TestCase
         Notification::assertSentToTimes($this->admin1, SlaBreached::class, 1);
     }
 
+    public function test_disabled_admin_and_assignee_are_not_selected(): void
+    {
+        Notification::fake();
+        $this->staff->update(['active' => false]);
+        $this->admin1->update(['active' => false]);
+        $this->ticket(['sla_response_due_at' => now()->subHour()]);
+
+        $this->artisan('sla:check-breaches')->assertSuccessful();
+        Notification::assertNotSentTo($this->staff, SlaBreached::class);
+        Notification::assertNotSentTo($this->admin1, SlaBreached::class);
+        Notification::assertSentToTimes($this->admin2, SlaBreached::class, 1);
+    }
+
     public function test_does_not_breach_responded_resolved_or_closed_tickets(): void
     {
         Notification::fake();

@@ -10,15 +10,10 @@ use Illuminate\Notifications\Notification;
 
 class SlaBreached extends Notification implements ShouldQueue
 {
-    use Queueable;
+    use ChecksTicketRecipient, Queueable;
 
     /** @param string $type 'response' | 'resolution' */
     public function __construct(public Ticket $ticket, public string $type) {}
-
-    public function via($notifiable): array
-    {
-        return ['database', 'mail'];
-    }
 
     public function toMail($notifiable): MailMessage
     {
