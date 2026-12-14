@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
+use App\Models\SecurityLog;
 use App\Models\User;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -38,15 +39,17 @@ class ForgotPasswordController extends Controller
 
         $status = Password::reset(
             $this->resetCredentials($data),
-            function (User $user, string $password) {
+            function (User $user, string $password) use ($request) {
                 DB::transaction(function () use ($user, $password) {
                     $user->forceFill(['password' => Hash::make($password)])->save();
                     $user->revokeSessions();
                 });
+                SecurityLog::record($request, 'password_reset', actor: $user);
             }
         );
 
         if ($status !== Password::PASSWORD_RESET) {
+            SecurityLog::record($request, 'password_reset', 'failed');
             // One message for "no such account" and "bad token", so this
             // endpoint cannot be used to find out which addresses are registered.
             return response()->json([

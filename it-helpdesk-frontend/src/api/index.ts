@@ -116,6 +116,11 @@ export const userApi = {
   toggleActive: (id: number) => api.patch(`/users/${id}/toggle-active`)
 }
 
+export const securityLogApi = {
+  list: (params: object, signal: AbortSignal) => api.get('/admin/security-logs', { params, signal }),
+  export: (params: object) => api.get<Blob>('/admin/security-logs/export', { params, responseType: 'blob' }),
+}
+
 export const dashboardApi = {
   stats: (range?: number) => api.get('/dashboard/stats', { params: { range } }),
   sla: (range?: number) => api.get('/dashboard/sla', { params: { range } })

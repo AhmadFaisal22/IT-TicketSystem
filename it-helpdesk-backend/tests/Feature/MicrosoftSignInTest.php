@@ -81,6 +81,7 @@ class MicrosoftSignInTest extends TestCase
         ]])->postJson($callback, $payload)->assertUnprocessable()->assertSessionMissing('helpdesk.microsoft');
         $this->assertGuest('web');
         $this->assertDatabaseCount('users', 0);
+        $this->assertDatabaseHas('security_logs', ['action' => 'microsoft_login', 'result' => 'blocked']);
     }
 
     // ── Switched on only for one specific tenant ───────────────────────────

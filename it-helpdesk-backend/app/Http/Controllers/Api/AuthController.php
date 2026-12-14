@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
+use App\Models\SecurityLog;
 use App\Models\User;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -71,6 +72,7 @@ class AuthController extends Controller
         $pending = $request->session()->pull('helpdesk.microsoft');
         if (!$pending || $pending['expires'] <= now()->getTimestamp()
             || !hash_equals($pending['state'], hash('sha256', $data['state']))) {
+            SecurityLog::record($request, 'microsoft_login', 'blocked');
             return response()->json(['message' => 'Please start Microsoft sign-in again.'], 422);
         }
 
@@ -79,12 +81,14 @@ class AuthController extends Controller
         } catch (\Throwable $e) {
             // A reused, expired or made-up code: nothing to sign in with.
             Log::warning('Microsoft sign-in failed', ['exception_type' => $e::class]);
+            SecurityLog::record($request, 'microsoft_login', 'failed');
 
             return response()->json(['message' => 'Microsoft sign-in could not be completed. Please try again.'], 422);
         }
 
         $email = $this->companyEmail($account);
         if ($email === null) {
+            SecurityLog::record($request, 'microsoft_login', 'blocked');
             return response()->json(['message' => 'This Microsoft account is not allowed to sign in here.'], 403);
         }
 
@@ -93,12 +97,14 @@ class AuthController extends Controller
             ?? User::whereRaw('LOWER(email) = ?', [$email])->first();
 
         if ($user && filled($user->microsoft_id) && $user->microsoft_id !== $microsoftId) {
+            SecurityLog::record($request, 'microsoft_login', 'blocked', target: $user);
             // The address now belongs to a different Microsoft account (for
             // example it was reissued). An admin has to decide who owns it.
             return response()->json(['message' => 'This email is linked to another Microsoft account. Please contact IT.'], 403);
         }
 
         if ($user && !$user->active) {
+            SecurityLog::record($request, 'microsoft_login', 'blocked', target: $user);
             return response()->json(['message' => 'Account is disabled.'], 403);
         }
 
@@ -115,7 +121,7 @@ class AuthController extends Controller
             'email_verified_at' => $user->email_verified_at ?? now(),
         ])->save();
 
-        return $this->startSession($request, $user->refresh());
+        return $this->startSession($request, $user->refresh(), 'microsoft_login');
     }
 
     /**
@@ -150,28 +156,32 @@ class AuthController extends Controller
         $user = User::where('email', $request->email)->first();
 
         if (!$user || !Hash::check($request->password, $user->password)) {
+            SecurityLog::record($request, 'login', 'failed', target: $user);
             return response()->json(['message' => 'Invalid credentials.'], 401);
         }
 
         if (is_null($user->email_verified_at)) {
+            SecurityLog::record($request, 'login', 'blocked', target: $user);
             return response()->json([
                 'message' => 'Please verify your email address before signing in. Check your inbox for the verification link.',
             ], 403);
         }
 
         if (!$user->active) {
+            SecurityLog::record($request, 'login', 'blocked', target: $user);
             return response()->json(['message' => 'Account is disabled.'], 403);
         }
 
-        return $this->startSession($request, $user);
+        return $this->startSession($request, $user, 'login');
     }
 
-    private function startSession(Request $request, User $user): JsonResponse
+    private function startSession(Request $request, User $user, string $action): JsonResponse
     {
         // Laravel's session guard rotates the session id and CSRF token on login.
         Auth::guard('web')->login($user);
         $request->session()->put('helpdesk.version', $user->session_version);
         $request->session()->put('helpdesk.active_at', now()->timestamp);
+        SecurityLog::record($request, $action, actor: $user);
 
         return response()->json(['user' => $user->load('department')]);
     }
@@ -192,6 +202,7 @@ class AuthController extends Controller
         } else {
             $token->delete();
         }
+        SecurityLog::record($request, 'logout', actor: $user);
 
         return response()->json(['message' => 'Logged out']);
     }
@@ -214,6 +225,7 @@ class AuthController extends Controller
         $changed = User::whereKey($user->id)->whereNull('department_id')->where('active', true)
             ->update(['department_id' => $data['department_id']]);
         abort_unless($changed === 1, 409, 'Your department is already set. Ask an administrator to change it.');
+        SecurityLog::record($request, 'department_changed', actor: $user);
 
         return response()->json($user->refresh()->load('department'));
     }

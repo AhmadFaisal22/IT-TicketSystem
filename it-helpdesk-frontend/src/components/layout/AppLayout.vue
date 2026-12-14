@@ -125,7 +125,7 @@
     </aside>
 
     <!-- Main content -->
-    <div class="flex-1 flex flex-col min-h-screen transition-[margin-left] duration-300 ease-in-out"
+    <div class="min-w-0 flex-1 flex flex-col min-h-screen transition-[margin-left] duration-300 ease-in-out"
       :class="collapsed ? 'lg:ml-16' : 'lg:ml-64'">
 
       <!-- Top bar -->
@@ -166,7 +166,7 @@ import { useI18n } from 'vue-i18n'
 import { useRoute } from 'vue-router'
 import {
   AdjustmentsHorizontalIcon, BuildingOffice2Icon, ClipboardDocumentCheckIcon, ClockIcon,
-  ComputerDesktopIcon, DocumentArrowDownIcon, Squares2X2Icon, TicketIcon, UsersIcon,
+  ComputerDesktopIcon, DocumentArrowDownIcon, ShieldCheckIcon, Squares2X2Icon, TicketIcon, UsersIcon,
 } from '@heroicons/vue/24/outline'
 import { sessionChangeKey, useAuthStore } from '@/stores/auth'
 import { sessionDeadline } from '@/utils/sessionActivity'
@@ -236,6 +236,7 @@ const adminItems = computed((): NavItem[] => {
   if (auth.isAdmin) {
     items.unshift({ name: 'admin-users', to: '/admin/users', label: 'nav.users', icon: UsersIcon })
     items.push({ name: 'admin-resources', to: '/admin/resources', label: 'nav.resources', icon: DocumentArrowDownIcon })
+    items.push({ name: 'admin-security-logs', to: '/admin/security-logs', label: 'nav.securityLogs', icon: ShieldCheckIcon })
   }
   return items
 })
@@ -270,6 +271,7 @@ const pageTitle = computed(() => {
     'admin-departments': t('admin.departments.title'),
     'admin-sla': t('admin.sla.title'),
     'admin-resources': t('admin.resources.title'),
+    'admin-security-logs': t('nav.securityLogs'),
     'admin-inventory-categories': t('admin.assetOptions.categories'),
     'admin-inventory-locations': t('admin.assetOptions.locations'),
     'admin-inventory-manufacturers': t('admin.manufacturers.title'),

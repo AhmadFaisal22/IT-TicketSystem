@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
+use App\Models\SecurityLog;
 use App\Models\User;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -93,6 +94,7 @@ class UserController extends Controller
                 $this->revokeAccess($user);
             }
         });
+        SecurityLog::record($request, $user->active ? 'user_enabled' : 'user_disabled', actor: $request->user(), target: $user);
 
         return response()->json($user);
     }
@@ -118,6 +120,7 @@ class UserController extends Controller
         // Admin-created accounts are trusted, so no self-verification step.
         // email_verified_at is not mass-assignable and has to be set explicitly.
         $user->forceFill(['email_verified_at' => now()])->save();
+        SecurityLog::record($request, 'user_created', actor: $request->user(), target: $user);
 
         return response()->json($user->load('department'), 201);
     }
@@ -146,6 +149,7 @@ class UserController extends Controller
             $updateData['password'] = Hash::make($data['password']);
         }
 
+        $previousRole = $user->role;
         DB::transaction(function () use ($user, $updateData) {
             if (isset($updateData['password']) || $updateData['email'] !== $user->email) {
                 $this->revokeAccess($user);
@@ -154,6 +158,13 @@ class UserController extends Controller
             }
             $user->update($updateData);
         });
+
+        foreach (['role' => 'role_changed', 'department_id' => 'department_changed', 'email' => 'email_changed', 'password' => 'password_changed'] as $field => $action) {
+            if ($user->wasChanged($field)) {
+                SecurityLog::record($request, $action, actor: $request->user(), target: $user,
+                    previousRole: $field === 'role' ? $previousRole : null);
+            }
+        }
 
         return response()->json($user->load('department'));
     }
@@ -166,6 +177,7 @@ class UserController extends Controller
             $this->revokeAccess($user);
             $user->delete();
         });
+        SecurityLog::record($request, 'user_deleted', actor: $request->user(), target: $user);
 
         return response()->json(['message' => 'User deleted.']);
     }

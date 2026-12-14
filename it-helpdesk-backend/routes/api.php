@@ -11,6 +11,7 @@ use App\Http\Controllers\Api\ForgotPasswordController;
 use App\Http\Controllers\Api\NotificationController;
 use App\Http\Controllers\Api\RegisterController;
 use App\Http\Controllers\Api\ResourceFileController;
+use App\Http\Controllers\Api\SecurityLogController;
 use App\Http\Controllers\Api\SlaController;
 use App\Http\Controllers\Api\TicketController;
 use App\Http\Controllers\Api\UserController;
@@ -103,6 +104,8 @@ Route::middleware(['auth:sanctum', EnsureCurrentSession::class])->group(function
     Route::get('users/it-staff', [UserController::class, 'itStaff']);
     Route::get('users/assignable', [UserController::class, 'assignable'])->middleware('role:it_staff');
     Route::middleware('role:admin')->group(function () {
+        Route::get('admin/security-logs', [SecurityLogController::class, 'index']);
+        Route::get('admin/security-logs/export', [SecurityLogController::class, 'export']);
         Route::get('users', [UserController::class, 'index']);
         Route::post('users', [UserController::class, 'store']);
         Route::put('users/{user}', [UserController::class, 'update']);

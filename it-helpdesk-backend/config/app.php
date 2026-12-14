@@ -16,6 +16,8 @@ return [
     'name' => env('APP_NAME', 'IT HelpDesk'),
     'frontend_url' => env('FRONTEND_URL', 'http://localhost:5173'),
 
+    'security_log_days' => max(1, (int) env('SECURITY_LOG_RETENTION_DAYS', 90)),
+
     // The company's email domains (comma-separated, no leading @): the only
     // addresses allowed to self-register or to sign in with Microsoft.
     'registration_domains' => array_values(array_filter(array_map(

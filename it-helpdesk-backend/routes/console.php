@@ -8,5 +8,7 @@ Schedule::command('sla:check-breaches')->everyFifteenMinutes()->name('sla:check-
 // Remove sign-ups whose email link was never used.
 Schedule::command('helpdesk:prune-unverified')->daily();
 
+Schedule::command('helpdesk:prune-security-logs')->dailyAt('02:30');
+
 // Delete tokens that expired more than 24h ago
 Schedule::command('sanctum:prune-expired --hours=24')->daily();

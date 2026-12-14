@@ -2,12 +2,15 @@
 
 namespace App\Providers;
 
+use App\Models\SecurityLog;
 use App\Services\Scanning\ClamAvScanner;
 use App\Services\Scanning\NullScanner;
 use App\Services\Scanning\Scanner;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Http\Request;
 use Illuminate\Mail\Markdown;
+use Illuminate\Queue\Events\JobFailed;
+use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\ServiceProvider;
 use Illuminate\Support\Str;
@@ -73,6 +76,8 @@ class AppServiceProvider extends ServiceProvider
             fn ($accessToken, bool $isValid) => $isValid
                 && $accessToken->name !== 'auth_token' && (bool) $accessToken->tokenable?->active
         );
+
+        Queue::failing(fn (JobFailed $event) => SecurityLog::record(null, 'queue_failed', 'failed'));
 
         // Ticket titles and names are user input: keep them from being read as
         // Markdown links or HTML when they are placed into notification emails.

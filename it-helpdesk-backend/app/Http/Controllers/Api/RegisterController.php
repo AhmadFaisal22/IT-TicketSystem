@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
 use App\Models\Department;
+use App\Models\SecurityLog;
 use App\Models\User;
 use App\Notifications\VerifyEmailNotification;
 use Illuminate\Http\JsonResponse;
@@ -121,6 +122,8 @@ class RegisterController extends Controller
             'email_verified_at' => now(),
         ])->save();
         DB::table('email_verification_tokens')->where('email', $data['email'])->delete();
+
+        SecurityLog::record($request, 'email_verified', actor: $user);
 
         return response()->json(['message' => 'Your account is ready. You can now sign in.']);
     }

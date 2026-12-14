@@ -122,6 +122,11 @@ const router = createRouter({
               component: () => import('@/views/admin/SlaView.vue')
             },
             {
+              path: 'security-logs',
+              name: 'admin-security-logs',
+              component: () => import('@/views/admin/SecurityLogsView.vue')
+            },
+            {
               path: 'resources',
               name: 'admin-resources',
               component: () => import('@/views/admin/ResourceFilesView.vue')

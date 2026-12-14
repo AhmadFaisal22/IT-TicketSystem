@@ -9,6 +9,7 @@ export default {
     departments: '部门管理',
     sla: 'SLA 策略',
     resources: '资源文件',
+    securityLogs: '安全日志',
     assetOptions: '库存选项',
     logout: '退出登录',
     collapse: '收起',
@@ -125,6 +126,20 @@ export default {
     }
   },
   admin: {
+    securityLogs: {
+      title: '账号活动', retention: '最近 {days} 天 · 本地时间',
+      refresh: '刷新', export: '导出 Excel', exporting: '正在导出…',
+      user: '用户', search: '姓名或用户 ID', ip: 'IP 地址', ipHint: 'IPv4 或 IPv6',
+      action: '操作', allActions: '全部操作', from: '开始日期', through: '结束日期',
+      apply: '应用筛选', clear: '重置', all: '全部记录', filters: '筛选日志',
+      time: '时间', account: '账号', target: '涉及账号', result: '结果',
+      unknown: '未知账号', system: '系统',
+      range: '第 {from}–{to} 条，共 {total} 条', previous: '上一页', next: '下一页',
+      empty: '没有符合条件的记录', emptyHint: '请尝试调整日期范围或重置筛选条件。',
+      error: '无法加载安全日志。', exportError: '无法导出安全日志。',
+      invalidDate: '结束日期不能早于开始日期。', invalidIp: '请输入有效的 IP 地址。',
+      limit: '每次最多可导出 {count} 条，请缩小筛选范围。', dirty: '请先应用筛选条件，再导出。',
+    },
     users: {
       title: '用户管理',
       name: '姓名',

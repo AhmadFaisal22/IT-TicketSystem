@@ -9,6 +9,7 @@ export default {
     departments: 'Departments',
     sla: 'SLA Policies',
     resources: 'Resource Files',
+    securityLogs: 'Security log',
     assetOptions: 'Inventory Options',
     logout: 'Logout',
     collapse: 'Collapse',
@@ -125,6 +126,20 @@ export default {
     }
   },
   admin: {
+    securityLogs: {
+      title: 'Account activity', retention: 'Last {days} days · Local time',
+      refresh: 'Refresh', export: 'Export Excel', exporting: 'Exporting…',
+      user: 'User', search: 'Name or user ID', ip: 'IP address', ipHint: 'IPv4 or IPv6',
+      action: 'Action', allActions: 'All actions', from: 'From', through: 'Through',
+      apply: 'Apply filters', clear: 'Reset', all: 'All events', filters: 'Filter events',
+      time: 'Time', account: 'Account', target: 'Affected account', result: 'Result',
+      unknown: 'Unknown account', system: 'System',
+      range: '{from}–{to} of {total}', previous: 'Previous', next: 'Next',
+      empty: 'No matching events', emptyHint: 'Try a different date range or clear the filters.',
+      error: 'Could not load the security log.', exportError: 'Could not export the security log.',
+      invalidDate: 'The end date must be on or after the start date.', invalidIp: 'Enter a valid IP address.',
+      limit: 'Narrow the filters to export up to {count} events.', dirty: 'Apply your filters before exporting.',
+    },
     users: {
       title: 'User Management',
       name: 'Name',
