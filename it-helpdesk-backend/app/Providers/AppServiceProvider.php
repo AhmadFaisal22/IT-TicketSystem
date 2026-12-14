@@ -2,11 +2,11 @@
 
 namespace App\Providers;
 
-use Illuminate\Cache\RateLimiting\Limit;
-use Illuminate\Http\Request;
 use App\Services\Scanning\ClamAvScanner;
 use App\Services\Scanning\NullScanner;
 use App\Services\Scanning\Scanner;
+use Illuminate\Cache\RateLimiting\Limit;
+use Illuminate\Http\Request;
 use Illuminate\Mail\Markdown;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\ServiceProvider;
@@ -68,10 +68,10 @@ class AppServiceProvider extends ServiceProvider
             RateLimiter::for($name, fn (Request $request) => Limit::perMinute($perMinute)->by($request->ip()));
         }
 
-        // A token stops working the moment its owner is disabled or removed,
-        // not only when the token itself expires.
+        // Reject browser tokens issued by earlier releases. Keep separately issued API tokens.
         Sanctum::authenticateAccessTokensUsing(
-            fn ($accessToken, bool $isValid) => $isValid && (bool) $accessToken->tokenable?->active
+            fn ($accessToken, bool $isValid) => $isValid
+                && $accessToken->name !== 'auth_token' && (bool) $accessToken->tokenable?->active
         );
 
         // Ticket titles and names are user input: keep them from being read as

@@ -15,6 +15,27 @@ class AuthHardeningTest extends TestCase
 {
     use RefreshDatabase;
 
+    public function test_same_origin_csrf_initialization_sets_cookie_and_is_not_cacheable(): void
+    {
+        $response = $this->getJson('/api/auth/csrf-cookie');
+        $response->assertNoContent()->assertCookie('XSRF-TOKEN');
+        $this->assertTrue($response->headers->hasCacheControlDirective('no-store'));
+    }
+
+    public function test_logout_revokes_the_submitted_token_only(): void
+    {
+        $user = User::factory()->create(['active' => true, 'email_verified_at' => now()]);
+        $current = $user->createToken('current')->plainTextToken;
+        $other = $user->createToken('other')->plainTextToken;
+
+        $this->withToken($current)->postJson('/api/auth/logout')->assertOk();
+        $this->assertSame(['other'], $user->tokens()->pluck('name')->all());
+        Auth::forgetGuards();
+        $this->withToken($current)->getJson('/api/auth/me')->assertUnauthorized();
+        Auth::forgetGuards();
+        $this->withToken($other)->getJson('/api/auth/me')->assertOk();
+    }
+
     public function test_reset_link_keeps_email_and_token_out_of_http_query(): void
     {
         Notification::fake();
@@ -203,7 +224,7 @@ class AuthHardeningTest extends TestCase
         config(['services.azure.client_id' => null]);
 
         $this->getJson('/api/auth/redirect/microsoft')->assertNotFound();
-        $this->getJson('/api/auth/callback/microsoft?code=abc')->assertNotFound();
+        $this->postJson('/api/auth/callback/microsoft', ['code' => 'abc'])->assertNotFound();
     }
 
     public function test_google_sign_in_does_not_exist_even_with_credentials_set(): void

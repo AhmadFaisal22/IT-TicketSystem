@@ -160,21 +160,22 @@
 
 <script setup lang="ts">
 import AppLogo from '@/components/ui/AppLogo.vue'
-import { ref, computed, watch, onMounted } from 'vue'
+import { ref, computed, watch, onMounted, onUnmounted } from 'vue'
+import { useEventListener } from '@vueuse/core'
 import { useI18n } from 'vue-i18n'
-import { useRoute, useRouter } from 'vue-router'
+import { useRoute } from 'vue-router'
 import {
   AdjustmentsHorizontalIcon, BuildingOffice2Icon, ClipboardDocumentCheckIcon, ClockIcon,
   ComputerDesktopIcon, DocumentArrowDownIcon, Squares2X2Icon, TicketIcon, UsersIcon,
 } from '@heroicons/vue/24/outline'
-import { useAuthStore } from '@/stores/auth'
+import { sessionChangeKey, useAuthStore } from '@/stores/auth'
+import { sessionDeadline } from '@/utils/sessionActivity'
 import { useNotificationStore } from '@/stores/notifications'
 import NotificationBell from '@/components/ui/NotificationBell.vue'
 import ThemeToggle from '@/components/ui/ThemeToggle.vue'
 
 const { t, locale } = useI18n()
 const route = useRoute()
-const router = useRouter()
 const auth = useAuthStore()
 const notifStore = useNotificationStore()
 
@@ -281,9 +282,38 @@ async function setLocale(l: string) {
   await auth.changeLocale(l)
 }
 
-function handleLogout() {
-  auth.logout()
-  router.push({ name: 'login' })
+const loggingOut = ref(false)
+let idleTimer: ReturnType<typeof setTimeout> | undefined
+function scheduleExpiry() {
+  clearTimeout(idleTimer)
+  if (!sessionDeadline.value || loggingOut.value) return
+  const remaining = sessionDeadline.value - Date.now()
+  if (remaining <= 0) window.location.replace('/login')
+  else idleTimer = setTimeout(scheduleExpiry, Math.min(remaining, 2_147_483_647))
+}
+watch(sessionDeadline, scheduleExpiry, { immediate: true })
+useEventListener(document, 'visibilitychange', scheduleExpiry)
+onUnmounted(() => clearTimeout(idleTimer))
+
+// Discard the previous account's data on logout in another tab, including
+// when a suspended page is restored from the browser's history cache.
+const initialSession = localStorage.getItem(sessionChangeKey)
+function checkSession() {
+  const current = localStorage.getItem(sessionChangeKey)
+  if (loggingOut.value || initialSession === current) return
+  window.location.replace(current?.startsWith('in-') ? '/' : '/login')
+}
+useEventListener(window, 'storage', checkSession)
+useEventListener(window, 'pageshow', event => {
+  if (event.persisted) window.location.reload()
+})
+
+async function handleLogout() {
+  if (loggingOut.value) return
+  loggingOut.value = true
+  await auth.logout()
+  // Discard all cached ticket and notification data before another sign-in.
+  window.location.replace('/login')
 }
 
 onMounted(() => {

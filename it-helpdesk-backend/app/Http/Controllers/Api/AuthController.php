@@ -6,10 +6,12 @@ use App\Http\Controllers\Controller;
 use App\Models\User;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
+use Laravel\Sanctum\TransientToken;
 use Laravel\Socialite\Contracts\User as SocialiteUser;
 use Laravel\Socialite\Facades\Socialite;
 
@@ -41,12 +43,15 @@ class AuthController extends Controller
     {
         abort_unless(self::microsoftEnabled(), 404);
 
-        // The browser makes up the state value and checks it again when
-        // Microsoft sends it back, so a sign-in it did not start is ignored.
+        abort_unless($request->hasSession(), 419);
         $data = $request->validate([
             'state' => ['required', 'string', 'regex:/^[A-Za-z0-9_-]{16,128}$/'],
         ]);
 
+        $request->session()->put('helpdesk.microsoft', [
+            'state' => hash('sha256', $data['state']),
+            'expires' => now()->addMinutes(10)->getTimestamp(),
+        ]);
         $url = Socialite::driver('azure')->stateless()
             ->with(['state' => $data['state']])
             ->redirect()
@@ -55,15 +60,25 @@ class AuthController extends Controller
         return response()->json(['url' => $url]);
     }
 
-    public function handleMicrosoftCallback(): JsonResponse
+    public function handleMicrosoftCallback(Request $request): JsonResponse
     {
         abort_unless(self::microsoftEnabled(), 404);
+        abort_unless($request->hasSession(), 419);
+        $data = $request->validate([
+            'code' => ['required', 'string'],
+            'state' => ['required', 'string', 'max:128'],
+        ]);
+        $pending = $request->session()->pull('helpdesk.microsoft');
+        if (!$pending || $pending['expires'] <= now()->getTimestamp()
+            || !hash_equals($pending['state'], hash('sha256', $data['state']))) {
+            return response()->json(['message' => 'Please start Microsoft sign-in again.'], 422);
+        }
 
         try {
             $account = Socialite::driver('azure')->stateless()->user();
         } catch (\Throwable $e) {
             // A reused, expired or made-up code: nothing to sign in with.
-            Log::warning('Microsoft sign-in failed', ['error' => $e->getMessage()]);
+            Log::warning('Microsoft sign-in failed', ['exception_type' => $e::class]);
 
             return response()->json(['message' => 'Microsoft sign-in could not be completed. Please try again.'], 422);
         }
@@ -100,12 +115,7 @@ class AuthController extends Controller
             'email_verified_at' => $user->email_verified_at ?? now(),
         ])->save();
 
-        $token = $user->createToken('auth_token')->plainTextToken;
-
-        return response()->json([
-            'token' => $token,
-            'user'  => $user->load('department'),
-        ]);
+        return $this->startSession($request, $user->refresh());
     }
 
     /**
@@ -131,6 +141,7 @@ class AuthController extends Controller
 
     public function login(Request $request): JsonResponse
     {
+        abort_unless($request->hasSession(), 419);
         $request->validate([
             'email'    => 'required|email',
             'password' => 'required|string',
@@ -152,12 +163,17 @@ class AuthController extends Controller
             return response()->json(['message' => 'Account is disabled.'], 403);
         }
 
-        $token = $user->createToken('auth_token')->plainTextToken;
+        return $this->startSession($request, $user);
+    }
 
-        return response()->json([
-            'token' => $token,
-            'user'  => $user->load('department'),
-        ]);
+    private function startSession(Request $request, User $user): JsonResponse
+    {
+        // Laravel's session guard rotates the session id and CSRF token on login.
+        Auth::guard('web')->login($user);
+        $request->session()->put('helpdesk.version', $user->session_version);
+        $request->session()->put('helpdesk.active_at', now()->timestamp);
+
+        return response()->json(['user' => $user->load('department')]);
     }
 
     public function me(Request $request): JsonResponse
@@ -167,7 +183,16 @@ class AuthController extends Controller
 
     public function logout(Request $request): JsonResponse
     {
-        $request->user()->currentAccessToken()->delete();
+        $user = $request->user();
+        $token = $user->currentAccessToken();
+        if ($token instanceof TransientToken) {
+            Auth::guard('web')->logoutCurrentDevice();
+            $request->session()->invalidate();
+            $request->session()->regenerateToken();
+        } else {
+            $token->delete();
+        }
+
         return response()->json(['message' => 'Logged out']);
     }
 

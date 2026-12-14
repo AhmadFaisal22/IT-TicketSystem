@@ -44,7 +44,43 @@ class MicrosoftSignInTest extends TestCase
 
     private function completeSignIn()
     {
-        return $this->getJson('/api/auth/callback/microsoft?code=abc&state=' . self::STATE);
+        return $this->withSession(['helpdesk.microsoft' => [
+            'state' => hash('sha256', self::STATE), 'expires' => now()->addMinutes(10)->timestamp,
+        ]])->postJson('/api/auth/callback/microsoft', ['code' => 'abc', 'state' => self::STATE]);
+    }
+
+    public function test_spa_can_exchange_the_code_without_putting_it_in_the_api_url(): void
+    {
+        $this->configure();
+        $redirect = $this->withCredentials()->getJson('/api/auth/redirect/microsoft?state='.self::STATE)
+            ->assertOk()->assertSessionHas('helpdesk.microsoft.state', hash('sha256', self::STATE));
+        $cookie = config('session.cookie');
+        $this->withCookie($cookie, $redirect->getCookie($cookie)->getValue());
+        $this->microsoftReturns('wei.chen@segsolar.com');
+        $this->postJson('/api/auth/callback/microsoft', ['code' => 'abc', 'state' => self::STATE])
+            ->assertOk()->assertJsonStructure(['user'])->assertJsonMissingPath('token')
+            ->assertSessionMissing('helpdesk.microsoft');
+        $this->postJson('/api/auth/callback/microsoft', ['code' => 'sample', 'state' => self::STATE])
+            ->assertUnprocessable();
+        $this->getJson('/api/auth/callback/microsoft?code=abc')->assertStatus(405);
+    }
+
+    public function test_a_missing_mismatched_or_expired_state_stops_the_exchange(): void
+    {
+        $this->configure();
+        Socialite::shouldReceive('driver')->never();
+        $callback = '/api/auth/callback/microsoft';
+        $payload = ['code' => 'abc', 'state' => self::STATE];
+        $this->postJson($callback, ['code' => 'abc'])->assertUnprocessable()->assertJsonValidationErrors('state');
+        $this->postJson($callback, $payload)->assertUnprocessable();
+        $this->withSession(['helpdesk.microsoft' => [
+            'state' => hash('sha256', 'another-tab'), 'expires' => now()->addMinutes(10)->timestamp,
+        ]])->postJson($callback, $payload)->assertUnprocessable()->assertSessionMissing('helpdesk.microsoft');
+        $this->withSession(['helpdesk.microsoft' => [
+            'state' => hash('sha256', self::STATE), 'expires' => now()->subSecond()->timestamp,
+        ]])->postJson($callback, $payload)->assertUnprocessable()->assertSessionMissing('helpdesk.microsoft');
+        $this->assertGuest('web');
+        $this->assertDatabaseCount('users', 0);
     }
 
     // ── Switched on only for one specific tenant ───────────────────────────
@@ -106,12 +142,13 @@ class MicrosoftSignInTest extends TestCase
 
         $response = $this->completeSignIn()->assertOk();
 
-        $this->assertNotEmpty($response->json('token'));
+        $response->assertJsonMissingPath('token')->assertCookie(config('session.cookie'));
         $user = User::where('email', 'wei.chen@segsolar.com')->firstOrFail();
         $this->assertSame('ms-object-id', $user->microsoft_id);
         $this->assertSame('Wei Chen', $user->name);
         $this->assertSame('user', $user->fresh()->role);
         $this->assertTrue($user->fresh()->active);
+        $this->assertAuthenticatedAs($user, 'web');
         $this->assertNotNull($user->email_verified_at);
     }
 

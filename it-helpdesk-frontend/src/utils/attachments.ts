@@ -1,7 +1,6 @@
 import { attachmentApi } from '@/api'
 
-// Attachments live on a private disk and are served through an authenticated
-// API route, so plain <a href>/<img src> cannot reach them — fetch as a blob.
+// Keep private attachment downloads and image previews behind the same API.
 
 export async function downloadAttachment(att: { id: number; original_name: string }): Promise<void> {
   const { data } = await attachmentApi.download(att.id)
@@ -14,7 +13,7 @@ export async function downloadAttachment(att: { id: number; original_name: strin
 }
 
 export async function attachmentPreviewUrl(id: number): Promise<string> {
-  const { data } = await attachmentApi.download(id)
+  const { data } = await attachmentApi.download(id, true)
   return URL.createObjectURL(data)
 }
 

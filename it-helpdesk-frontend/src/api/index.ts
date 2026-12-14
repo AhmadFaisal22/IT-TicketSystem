@@ -1,13 +1,26 @@
 import axios from 'axios'
+import { sessionDeadline } from '@/utils/sessionActivity'
 
 const api = axios.create({
   baseURL: '/api',
   headers: { 'Accept': 'application/json' }
 })
 
-api.interceptors.request.use(config => {
-  const token = localStorage.getItem('token')
-  if (token) config.headers.Authorization = `Bearer ${token}`
+// A link from email can open directly on a form, before any API GET has
+// established the session. Share initialization across concurrent writes.
+let initializingCsrf: Promise<void> | undefined
+function ensureCsrfCookie(refresh = false) {
+  if (!refresh && document.cookie.split(';').some(cookie => cookie.trim().startsWith('XSRF-TOKEN='))) return
+  initializingCsrf ??= axios.get('/api/auth/csrf-cookie', {
+    headers: { Accept: 'application/json' }, timeout: 10000,
+  }).then(() => undefined).finally(() => { initializingCsrf = undefined })
+  return initializingCsrf
+}
+
+api.interceptors.request.use(async config => {
+  if (!['get', 'head', 'options'].includes(config.method ?? 'get')) {
+    await ensureCsrfCookie()
+  }
   // Set JSON content-type for non-FormData requests
   if (!(config.data instanceof FormData)) {
     config.headers['Content-Type'] = 'application/json'
@@ -16,13 +29,22 @@ api.interceptors.request.use(config => {
 })
 
 api.interceptors.response.use(
-  res => res,
-  err => {
-    // Only redirect on 401 if a token exists — meaning a valid session expired.
-    // If there's no token, this is a login attempt failure; let the caller handle it.
-    if (err.response?.status === 401 && localStorage.getItem('token')) {
-      localStorage.removeItem('token')
-      window.location.href = '/login'
+  res => {
+    const seconds = Number(res.headers['x-session-idle-seconds'])
+    if (seconds > 0) sessionDeadline.value = Date.now() + 1000 * seconds
+    return res
+  },
+  async err => {
+    const config = err.config
+    // Laravel rejects stale CSRF before the controller runs. Retry only that
+    // response once, never a timeout or an ambiguous network failure.
+    if (err.response?.status === 419 && config && !config.csrfRetried) {
+      config.csrfRetried = true
+      await ensureCsrfCookie(true)
+      return api.request(config)
+    }
+    if (err.response?.status === 401 && !['/auth/login', '/auth/me', '/auth/logout'].includes(config?.url)) {
+      window.location.replace('/login')
     }
     return Promise.reject(err)
   }
@@ -35,7 +57,7 @@ export const authApi = {
   providers: () => api.get<{ microsoft: boolean }>('/auth/providers'),
   redirectMicrosoft: (state: string) => api.get<{ url: string }>('/auth/redirect/microsoft', { params: { state } }),
   me: () => api.get('/auth/me'),
-  logout: () => api.post('/auth/logout'),
+  logout: () => api.post('/auth/logout', null, { timeout: 10000 }),
   updateLocale: (locale: string) => api.patch('/auth/locale', { locale }),
   completeDepartment: (department_id: number) => api.patch('/auth/department', { department_id }),
   forgotPassword: (email: string) => api.post('/auth/forgot-password', { email }),
@@ -48,9 +70,13 @@ export const authApi = {
   registerDepartments: () => api.get('/auth/register/departments'),
 }
 
+const backgroundHeaders = { 'X-Helpdesk-Background': '1' }
+
 export const ticketApi = {
   list: (params?: object) => api.get('/tickets', { params }),
-  get: (id: number) => api.get(`/tickets/${id}`),
+  get: (id: number, background = false) => api.get(`/tickets/${id}`, {
+    headers: background ? backgroundHeaders : undefined,
+  }),
   create: (data: object | FormData) => api.post('/tickets', data),
   update: (id: number, data: object) => api.put(`/tickets/${id}`, data),
   updateStatus: (id: number, status: string) => api.patch(`/tickets/${id}/status`, { status }),
@@ -60,11 +86,15 @@ export const ticketApi = {
 }
 
 export const attachmentApi = {
-  download: (id: number) => api.get(`/attachments/${id}/download`, { responseType: 'blob' }),
+  download: (id: number, preview = false) => api.get(`/attachments/${id}/download`, {
+    responseType: 'blob', headers: preview ? backgroundHeaders : undefined,
+  }),
 }
 
 export const commentApi = {
-  list: (ticketId: number) => api.get(`/tickets/${ticketId}/comments`),
+  list: (ticketId: number, background = false) => api.get(`/tickets/${ticketId}/comments`, {
+    headers: background ? backgroundHeaders : undefined,
+  }),
   create: (ticketId: number, data: object) => api.post(`/tickets/${ticketId}/comments`, data),
   delete: (ticketId: number, commentId: number) => api.delete(`/tickets/${ticketId}/comments/${commentId}`)
 }

@@ -158,8 +158,8 @@ const router = createRouter({
 router.beforeEach(async (to, _from, next) => {
   const auth = useAuthStore()
 
-  // Token in localStorage but user not yet loaded (e.g. page reload) — fetch before guarding
-  if (auth.token && !auth.user) {
+  // A cold start on a protected route requires a server session check.
+  if (to.meta.requiresAuth && !auth.user) {
     await auth.fetchUser()
   }
 

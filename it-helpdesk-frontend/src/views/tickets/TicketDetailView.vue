@@ -316,8 +316,8 @@ async function loadImagePreviews(attachments: Attachment[]) {
 
 watch(() => ticket.value?.attachments, atts => loadImagePreviews(atts ?? []), { immediate: true })
 
-async function loadComments() {
-  const { data } = await commentApi.list(Number(route.params.id))
+async function loadComments(background = false) {
+  const { data } = await commentApi.list(Number(route.params.id), background)
   comments.value = data
   loadImagePreviews(comments.value.flatMap(c => c.attachments ?? []))
 }
@@ -395,9 +395,10 @@ onMounted(async () => {
   if (notFound.value) return
 
   pollTimer = setInterval(async () => {
+    if (document.hidden) return
     try {
-      await ticketStore.fetchTicket(id)
-      await loadComments()
+      await ticketStore.fetchTicket(id, true)
+      await loadComments(true)
     } catch (e: any) {
       if (e?.response?.status === 404) {
         notFound.value = true

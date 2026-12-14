@@ -22,14 +22,15 @@ return [
         'X-Requested-With',
         'Accept',
         'X-XSRF-TOKEN',
+        'X-Helpdesk-Background',
     ],
 
-    'exposed_headers' => [],
+    'exposed_headers' => ['X-Session-Idle-Seconds'],
 
     'max_age' => 7200,
 
     /*
-     * Required for Laravel Sanctum token auth to send cookies/credentials.
+     * Only the configured frontend can receive credentialed responses.
      */
     'supports_credentials' => true,
 ];

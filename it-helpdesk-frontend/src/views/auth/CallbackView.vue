@@ -33,9 +33,9 @@ onMounted(async () => {
   }
 
   try {
-    const { data } = await api.get('/auth/callback/microsoft', { params: { code, state } })
-    auth.setToken(data.token)
-    auth.user = data.user
+    await router.replace({ path: route.path })
+    const { data } = await api.post('/auth/callback/microsoft', { code, state })
+    auth.signedIn(data.user)
     const redirect = consumeRedirect()
     router.replace(redirect ? { path: redirect } : { name: 'dashboard' })
   } catch (e: any) {

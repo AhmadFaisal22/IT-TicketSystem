@@ -22,6 +22,12 @@
           <p class="text-gray-500 text-sm mt-1">{{ t('auth.welcomeSubtitle') }}</p>
         </div>
 
+        <div v-if="auth.logoutPending" role="alert" class="mb-4 rounded-lg border border-amber-300 bg-amber-50 p-4 text-sm text-amber-900">
+          <p>{{ t('auth.logoutUnconfirmed') }}</p>
+          <button type="button" class="mt-2 font-medium underline" :disabled="retryingLogout || loading || ssoLoading"
+            @click="retryLogout">{{ retryingLogout ? t('common.loading') : t('auth.retryLogout') }}</button>
+        </div>
+
         <!-- Error / lockout banner -->
         <Transition name="error-slide">
         <div v-if="error || isLocked"
@@ -131,21 +137,10 @@
             </div>
           </div>
 
-          <!-- Remember Me -->
-          <div class="flex items-center">
-            <input
-              id="remember"
-              v-model="remember"
-              type="checkbox"
-              class="w-4 h-4 text-red-600 border-gray-300 rounded focus:ring-brand-500"
-            />
-            <label for="remember" class="ml-2 text-sm text-gray-600">{{ t('auth.rememberMe') }}</label>
-          </div>
-
           <!-- Sign In button -->
           <button
             type="submit"
-            :disabled="loading || isLocked"
+            :disabled="loading || isLocked || retryingLogout"
             class="w-full py-2.5 text-white font-medium rounded-btn transition disabled:cursor-not-allowed text-sm"
             :class="isLocked
               ? 'bg-gray-400 hover:bg-gray-400 opacity-80'
@@ -178,7 +173,7 @@
           </div>
           <button
             type="button"
-            :disabled="ssoLoading || loading"
+            :disabled="ssoLoading || loading || retryingLogout"
             @click="loginWithMicrosoft"
             class="w-full py-2.5 flex items-center justify-center gap-2.5 border border-gray-300 rounded-btn text-sm font-medium text-gray-700 bg-white hover:bg-gray-50 transition disabled:opacity-50 disabled:cursor-not-allowed"
           >
@@ -243,7 +238,7 @@ const loading = ref(false)
 const error = ref('')
 const email = ref('')
 const password = ref('')
-const remember = ref(false)
+const retryingLogout = ref(false)
 const showPassword = ref(false)
 const failedAttempts = ref(0)
 const isLocked = ref(false)
@@ -282,13 +277,22 @@ function clearError() {
   if (error.value) error.value = ''
 }
 
+async function retryLogout() {
+  if (!auth.logoutPending || retryingLogout.value || loading.value || ssoLoading.value) return
+  retryingLogout.value = true
+  try {
+    await auth.logout()
+  } finally {
+    retryingLogout.value = false
+  }
+}
+
 async function loginWithPassword() {
-  if (isLocked.value) return
+  if (isLocked.value || retryingLogout.value || loading.value) return
   loading.value = true
   try {
     const { data } = await authApi.login(email.value, password.value)
-    auth.setToken(data.token)
-    auth.user = data.user
+    auth.signedIn(data.user)
     failedAttempts.value = 0
     error.value = ''
     const redirect = consumeRedirect()
@@ -326,6 +330,7 @@ onMounted(async () => {
   // Why a Microsoft sign-in that just bounced back here did not go through.
   const ssoError = consumeSsoError()
   if (ssoError) error.value = ssoError
+  window.addEventListener('online', retryLogout)
 
   try {
     const { data } = await authApi.providers()
@@ -341,6 +346,7 @@ function setLocale(l: string) {
 }
 
 onUnmounted(() => {
+  window.removeEventListener('online', retryLogout)
   if (countdownTimer) clearInterval(countdownTimer)
 })
 </script>

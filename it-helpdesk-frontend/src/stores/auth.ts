@@ -1,6 +1,8 @@
 import { defineStore } from 'pinia'
+import { isAxiosError } from 'axios'
 import { ref, computed } from 'vue'
 import { authApi } from '@/api'
+import { sessionDeadline } from '@/utils/sessionActivity'
 
 export interface User {
   id: number
@@ -13,35 +15,59 @@ export interface User {
   locale: string
 }
 
-export const useAuthStore = defineStore('auth', () => {
-  const user = ref<User | null>(null)
-  const token = ref<string | null>(localStorage.getItem('token'))
+// This cross-tab signal carries no credentials. Only /auth/me can restore a user.
+export const sessionChangeKey = 'helpdesk.sessionChange'
 
-  const isAuthenticated = computed(() => !!token.value && !!user.value)
+export const useAuthStore = defineStore('auth', () => {
+  // Remove obsolete browser tokens on the first visit after upgrading.
+  localStorage.removeItem('token')
+  const user = ref<User | null>(null)
+  const logoutPending = ref(localStorage.getItem(sessionChangeKey) === 'pending')
+
+  const isAuthenticated = computed(() => !!user.value)
   const isAdmin = computed(() => user.value?.role === 'admin')
   const isItStaff = computed(() => user.value?.role === 'admin' || user.value?.role === 'it_staff')
 
   async function fetchUser() {
-    if (!token.value) return
+    if (logoutPending.value) return
+    const previous = localStorage.getItem(sessionChangeKey)
     try {
       const { data } = await authApi.me()
-      user.value = data
+      if (localStorage.getItem(sessionChangeKey) === previous) user.value = data
     } catch {
-      // Token is already rejected by server — skip the logout API call to avoid 401 noise
-      logout(false)
+      user.value = null
     }
   }
 
-  function setToken(t: string) {
-    token.value = t
-    localStorage.setItem('token', t)
+  function signedIn(account: User) {
+    user.value = account
+    sessionDeadline.value = 0
+    logoutPending.value = false
+    localStorage.setItem(sessionChangeKey, 'in-' + Date.now())
   }
 
-  function logout(callApi = true) {
-    if (callApi && token.value) authApi.logout().catch(() => {})
-    token.value = null
-    user.value = null
-    localStorage.removeItem('token')
+  async function logout() {
+    const previous = localStorage.getItem(sessionChangeKey)
+    if (logoutPending.value && previous !== 'pending') {
+      logoutPending.value = false
+      return
+    }
+    let confirmed = false
+    try {
+      await authApi.logout()
+      confirmed = true
+    } catch (error) {
+      confirmed = isAxiosError(error) && error.response?.status === 401
+    } finally {
+      user.value = null
+      // A script cannot erase an HttpOnly cookie. Block automatic restoration
+      // until the server confirms logout or the user signs in deliberately.
+      if (localStorage.getItem(sessionChangeKey) === previous) {
+        logoutPending.value = !confirmed
+        sessionDeadline.value = 0
+        localStorage.setItem(sessionChangeKey, confirmed ? 'out-' + Date.now() : 'pending')
+      }
+    }
   }
 
   async function changeLocale(locale: string) {
@@ -52,5 +78,5 @@ export const useAuthStore = defineStore('auth', () => {
     }
   }
 
-  return { user, token, isAuthenticated, isAdmin, isItStaff, fetchUser, setToken, logout, changeLocale }
+  return { user, logoutPending, isAuthenticated, isAdmin, isItStaff, fetchUser, signedIn, logout, changeLocale }
 })

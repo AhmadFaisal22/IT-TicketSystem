@@ -4,16 +4,17 @@ use App\Http\Controllers\Api\AssetController;
 use App\Http\Controllers\Api\AssetOptionController;
 use App\Http\Controllers\Api\AttachmentController;
 use App\Http\Controllers\Api\AuthController;
-use App\Http\Controllers\Api\ForgotPasswordController;
 use App\Http\Controllers\Api\CommentController;
 use App\Http\Controllers\Api\DashboardController;
 use App\Http\Controllers\Api\DepartmentController;
+use App\Http\Controllers\Api\ForgotPasswordController;
 use App\Http\Controllers\Api\NotificationController;
 use App\Http\Controllers\Api\RegisterController;
 use App\Http\Controllers\Api\ResourceFileController;
 use App\Http\Controllers\Api\SlaController;
 use App\Http\Controllers\Api\TicketController;
 use App\Http\Controllers\Api\UserController;
+use App\Http\Middleware\EnsureCurrentSession;
 use Illuminate\Support\Facades\Route;
 
 // OAuth + password login
@@ -26,9 +27,9 @@ Route::prefix('auth')->group(function () {
     Route::get('register/departments', [RegisterController::class, 'departments']);
     Route::get('providers', [AuthController::class, 'providers']);
     Route::get('redirect/microsoft', [AuthController::class, 'redirectToMicrosoft'])->middleware('throttle:sso');
-    Route::get('callback/microsoft', [AuthController::class, 'handleMicrosoftCallback'])->middleware('throttle:sso');
+    Route::post('callback/microsoft', [AuthController::class, 'handleMicrosoftCallback'])->middleware('throttle:sso');
 
-    Route::middleware('auth:sanctum')->group(function () {
+    Route::middleware(['auth:sanctum', EnsureCurrentSession::class])->group(function () {
         Route::get('me', [AuthController::class, 'me']);
         Route::post('logout', [AuthController::class, 'logout']);
         Route::patch('locale', [AuthController::class, 'updateLocale']);
@@ -37,7 +38,7 @@ Route::prefix('auth')->group(function () {
 });
 
 // Protected routes
-Route::middleware('auth:sanctum')->group(function () {
+Route::middleware(['auth:sanctum', EnsureCurrentSession::class])->group(function () {
     // Tickets
     // Static path MUST precede tickets/{ticket} so it is not captured as a wildcard.
     Route::get('tickets/export', [TicketController::class, 'export']);

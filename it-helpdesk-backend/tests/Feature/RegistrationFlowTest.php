@@ -100,7 +100,7 @@ class RegistrationFlowTest extends TestCase
         $this->verify($this->linkParams($user))->assertOk();
 
         $this->assertNotNull($user->fresh()->email_verified_at);
-        $this->login(self::PASSWORD)->assertOk()->assertJsonStructure(['token']);
+        $this->login(self::PASSWORD)->assertOk()->assertJsonPath('user.id', $user->id)->assertJsonMissingPath('token');
     }
 
     public function test_the_link_refuses_a_weak_password_and_leaves_the_account_pending(): void

@@ -77,8 +77,8 @@ export const useTicketStore = defineStore('tickets', () => {
     }
   }
 
-  async function fetchTicket(id: number) {
-    const { data } = await ticketApi.get(id)
+  async function fetchTicket(id: number, background = false) {
+    const { data } = await ticketApi.get(id, background)
     currentTicket.value = data
     return data
   }

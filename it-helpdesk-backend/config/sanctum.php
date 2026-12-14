@@ -2,6 +2,9 @@
 
 use Laravel\Sanctum\Sanctum;
 
+$frontend = parse_url(env('FRONTEND_URL', 'http://localhost:5173'));
+$frontendHost = ($frontend['host'] ?? '').(isset($frontend['port']) ? ':'.$frontend['port'] : '');
+
 return [
 
     /*
@@ -10,11 +13,9 @@ return [
     |--------------------------------------------------------------------------
     */
 
-    'stateful' => explode(',', env('SANCTUM_STATEFUL_DOMAINS', sprintf(
-        '%s%s',
-        'localhost,localhost:3000,127.0.0.1,127.0.0.1:8000,::1',
-        Sanctum::currentApplicationUrlWithPort(),
-    ))),
+    'stateful' => array_filter(array_map('trim', explode(',', env('SANCTUM_STATEFUL_DOMAINS',
+        $frontendHost.Sanctum::currentApplicationUrlWithPort()
+    )))),
 
     /*
     |--------------------------------------------------------------------------
@@ -29,8 +30,8 @@ return [
     | Expiration Minutes
     |--------------------------------------------------------------------------
     |
-    | Tokens expire 3 days after creation; the frontend already redirects to
-    | the login page on 401, so users just re-authenticate via SSO.
+    | This only applies to separately issued API tokens. Browser sign-in
+    | uses the Laravel session lifetime and never issues a bearer token.
     |
     */
 
