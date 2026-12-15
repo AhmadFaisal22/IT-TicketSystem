@@ -317,6 +317,8 @@ test('insecure remote HTTP pages do not offer password entry', async ({ page, ba
     await expect(page.getByRole('alert')).toContainText('HTTPS')
     await expect(page.locator('input[type=password]')).toHaveCount(0)
   }
+  // A font or image request may still be using page.request at teardown.
+  await page.unrouteAll({ behavior: 'wait' })
 })
 
 test('password sign-in clears legacy tokens and restores the session from the server', async ({ page }) => {
