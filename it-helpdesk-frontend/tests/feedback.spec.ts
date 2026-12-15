@@ -180,12 +180,21 @@ test('a delayed comments response keeps a reply submitted during the read', asyn
   await expect(page.getByText(reply.body)).toBeVisible()
 })
 
+async function openTicketBeforePolling(page: Page) {
+  await page.goto('/tickets/12')
+  // A 31s jump also expires any of the 30s initial reads still in flight.
+  const assignee = page.getByLabel('Assignee', { exact: true })
+  await expect(assignee).toBeEnabled()
+  await expect(assignee).toHaveValue('7')
+  await expect(page.getByText('No comments yet.', { exact: false })).toBeVisible()
+  return assignee
+}
+
 test('automatic unread count and polling failures stay silent, explicit status errors do not', async ({ page }) => {
   await page.clock.install()
   await page.route('**/api/notifications/unread-count', unavailable)
   await page.route('**/api/tickets/12/status', route => route.fulfill({ status: 429, json: {} }))
-  await page.goto('/tickets/12')
-  await expect(page.getByLabel('Assignee')).toHaveValue('7')
+  await openTicketBeforePolling(page)
   await page.route('**/api/tickets/12', unavailable)
   const poll = page.waitForResponse('**/api/tickets/12')
   await page.clock.fastForward(31_000)
@@ -195,10 +204,19 @@ test('automatic unread count and polling failures stay silent, explicit status e
   await action.click()
   await expect(page.getByRole('alert')).toContainText('Too many requests')
   await expect(action).toBeEnabled()
+  // Wait for the replacement, not just a count of one while the first
+  // notice is still visible and the second response is in flight.
+  await page.route('**/api/tickets/12/status', unavailable)
   await action.click()
-  await expect(page.getByRole('alert')).toHaveCount(1)
+  const alert = page.getByRole('alert')
+  await expect(alert).toContainText('server encountered an error')
+  await expect(alert).toHaveCount(1)
+  await alert.hover()
   await page.clock.fastForward(9000)
-  await expect(page.getByRole('alert')).toHaveCount(0)
+  await expect(alert).toBeVisible()
+  await page.mouse.move(1, 1)
+  await page.clock.fastForward(9000)
+  await expect(alert).toHaveCount(0)
 })
 
 test('a blocked asset write restores the status and assignee and keeps the attachment', async ({ page }) => {
@@ -357,9 +375,7 @@ test('a late error from an old search cannot replace newer results', async ({ pa
 
 test('a poll already in flight cannot undo a confirmed assignment', async ({ page }) => {
   await page.clock.install()
-  await page.goto('/tickets/12')
-  const select = page.getByLabel('Assignee', { exact: true })
-  await expect(select).toHaveValue('7')
+  const select = await openTicketBeforePolling(page)
   let release!: () => void
   const pending = new Promise<void>(resolve => { release = resolve })
   await page.route('**/api/tickets/12', async route => {
