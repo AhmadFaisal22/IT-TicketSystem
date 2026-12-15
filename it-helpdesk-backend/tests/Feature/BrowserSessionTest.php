@@ -84,6 +84,20 @@ class BrowserSessionTest extends TestCase
         $this->assertTrue($response->getCookie('XSRF-TOKEN', false)->isSecure());
     }
 
+    public function test_nonstandard_https_port_must_be_in_the_sanctum_origin_list(): void
+    {
+        $origin = 'https://helpdesk.example.test:8443';
+        $this->withHeaders(['Origin' => $origin, 'Referer' => $origin.'/']);
+        config(['sanctum.stateful' => ['helpdesk.example.test'], 'session.secure' => true]);
+
+        $credentials = ['email' => $this->user->email, 'password' => 'password'];
+        $this->postJson('/api/auth/login', $credentials)->assertStatus(419);
+        $this->assertGuest();
+
+        config(['sanctum.stateful' => ['helpdesk.example.test', 'helpdesk.example.test:8443']]);
+        $this->postJson('/api/auth/login', $credentials)->assertOk()->assertJsonPath('user.id', $this->user->id);
+    }
+
     public function test_session_expires_after_eight_idle_hours_and_activity_extends_it(): void
     {
         $session = $this->login();

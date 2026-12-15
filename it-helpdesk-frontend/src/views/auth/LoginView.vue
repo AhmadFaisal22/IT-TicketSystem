@@ -30,7 +30,7 @@
 
         <!-- Error / lockout banner -->
         <Transition name="error-slide">
-        <div v-if="error || isLocked"
+        <div v-if="error || isLocked" role="alert"
           class="mb-4 rounded-lg border px-4 py-3 text-sm transition-all"
           :class="isLocked
             ? 'bg-red-50 border-red-300 text-red-700'
@@ -58,7 +58,7 @@
           </div>
 
           <!-- Attempt progress bar -->
-          <div v-if="!isLocked && failedAttempts > 0"
+          <div v-if="!isLocked && credentialError && failedAttempts > 0"
             class="mt-3 pt-2.5 border-t"
             :class="attemptsLeft <= 1 ? 'border-red-200' : 'border-orange-200'">
             <div class="flex items-center justify-between mb-2">
@@ -84,7 +84,8 @@
         </Transition>
 
         <!-- Form -->
-        <form @submit.prevent="loginWithPassword" :class="['space-y-4', { shake: shaking }]">
+        <p v-if="!passwordEntryAllowed" role="alert" class="text-sm text-red-700">{{ t('auth.insecureConnection') }}</p>
+        <form v-else @submit.prevent="loginWithPassword" :aria-busy="loading" :class="['space-y-4', { shake: shaking }]">
           <!-- Email -->
           <div>
             <label for="email" class="block text-sm font-medium text-gray-700 mb-1.5">{{ t('auth.email') }}</label>
@@ -98,7 +99,7 @@
               :placeholder="t('auth.emailPlaceholder')"
               @input="clearError"
               class="w-full px-4 py-2.5 border rounded-input text-sm focus:outline-none focus:ring-2 focus:ring-brand-500 focus:border-transparent transition"
-              :class="error && !isLocked ? 'border-red-400 bg-red-50' : 'border-gray-300'"
+              :class="error && credentialError ? 'border-red-400 bg-red-50' : 'border-gray-300'"
             />
           </div>
 
@@ -119,7 +120,7 @@
                 :placeholder="t('auth.passwordPlaceholder')"
                 @input="clearError"
                 class="w-full px-4 py-2.5 pr-12 border rounded-input text-sm focus:outline-none focus:ring-2 focus:ring-brand-500 focus:border-transparent transition"
-                :class="error && !isLocked ? 'border-red-400 bg-red-50' : 'border-gray-300'"
+                :class="error && credentialError ? 'border-red-400 bg-red-50' : 'border-gray-300'"
               />
               <button
                 type="button"
@@ -140,7 +141,7 @@
           <!-- Sign In button -->
           <button
             type="submit"
-            :disabled="loading || isLocked || retryingLogout"
+            :disabled="loading || isLocked || retryingLogout || ssoLoading"
             class="w-full py-2.5 text-white font-medium rounded-btn transition disabled:cursor-not-allowed text-sm"
             :class="isLocked
               ? 'bg-gray-400 hover:bg-gray-400 opacity-80'
@@ -165,7 +166,7 @@
         </form>
 
         <!-- Microsoft sign-in: only shown once the server has it switched on -->
-        <template v-if="microsoftEnabled">
+        <template v-if="microsoftEnabled && passwordEntryAllowed">
           <div class="my-5 flex items-center gap-3 text-xs text-gray-400">
             <span class="h-px flex-1 bg-gray-200"></span>
             {{ t('auth.orDivider') }}
@@ -222,7 +223,9 @@ import LoginHeroPanel from '@/components/auth/LoginHeroPanel.vue'
 import { ref, computed, onMounted, onUnmounted } from 'vue'
 import { useRouter } from 'vue-router'
 import { useI18n } from 'vue-i18n'
-import { authApi } from '@/api'
+import { isAxiosError } from 'axios'
+import { authApi, MissingCsrfCookie } from '@/api'
+import { passwordEntryAllowed } from '@/utils/passwordPolicy'
 import { consumeRedirect } from '@/utils/postLoginRedirect'
 import { consumeSsoError, newSsoState } from '@/utils/sso'
 import ThemeToggle from '@/components/ui/ThemeToggle.vue'
@@ -233,6 +236,7 @@ const router = useRouter()
 const auth = useAuthStore()
 
 const MAX_ATTEMPTS = 5
+const LOGIN_TIMEOUT_MS = 15_000
 
 const loading = ref(false)
 const error = ref('')
@@ -241,6 +245,7 @@ const password = ref('')
 const retryingLogout = ref(false)
 const showPassword = ref(false)
 const failedAttempts = ref(0)
+const credentialError = ref(false)
 const isLocked = ref(false)
 const lockCountdown = ref(0)
 const shaking = ref(false)
@@ -248,6 +253,7 @@ const microsoftEnabled = ref(false)
 const ssoLoading = ref(false)
 
 let countdownTimer: ReturnType<typeof setInterval> | null = null
+let loginRequest: AbortController | undefined
 
 const attemptsLeft = computed(() => Math.max(0, MAX_ATTEMPTS - failedAttempts.value))
 
@@ -288,29 +294,54 @@ async function retryLogout() {
 }
 
 async function loginWithPassword() {
-  if (isLocked.value || retryingLogout.value || loading.value) return
+  if (!passwordEntryAllowed || isLocked.value || retryingLogout.value || loading.value || ssoLoading.value) return
   loading.value = true
+  error.value = ''
+  credentialError.value = false
+  showPassword.value = false
+  // Use one deadline for CSRF initialization and the subsequent login request.
+  const controller = new AbortController()
+  loginRequest = controller
+  const timeout = setTimeout(() => controller.abort(), LOGIN_TIMEOUT_MS)
   try {
-    const { data } = await authApi.login(email.value, password.value)
+    const { data } = await authApi.login(email.value, password.value, controller.signal)
+    if (loginRequest !== controller) return
+    if (!data?.user?.id) {
+      error.value = t('auth.loginUnavailable')
+      return
+    }
+    password.value = ''
     auth.signedIn(data.user)
     failedAttempts.value = 0
     error.value = ''
     const redirect = consumeRedirect()
     router.push(redirect ? { path: redirect } : { name: 'dashboard' })
-  } catch (e: any) {
-    const status = e.response?.status
-    if (status === 429) {
-      const retryAfter = parseInt(e.response.headers?.['retry-after'] ?? '60', 10)
+  } catch (e) {
+    if (loginRequest !== controller) return
+    const response = isAxiosError(e) ? e.response : undefined
+    const status = response?.status
+    if (e instanceof MissingCsrfCookie) {
+      error.value = t('auth.loginCookieError')
+    } else if (status === 429) {
+      const retryAfter = parseInt(response.headers?.['retry-after'] ?? '60', 10)
       startLockout(retryAfter || 60)
+    } else if (status === 419) {
+      error.value = t('auth.loginSessionError')
+    } else if (controller.signal.aborted || (isAxiosError(e) && (e.code === 'ECONNABORTED' || e.code === 'ETIMEDOUT'))) {
+      error.value = t('auth.loginTimeout')
     } else if (status === 403) {
-      error.value = e.response?.data?.message || t('auth.accountDisabled')
+      error.value = response.data?.message || t('auth.loginBlocked')
+    } else if (status === 401 && response.config.method === 'post') {
+      credentialError.value = true
+      failedAttempts.value = Math.min(failedAttempts.value + 1, MAX_ATTEMPTS)
+      error.value = t('auth.invalidCredentials')
       triggerShake()
     } else {
-      failedAttempts.value = Math.min(failedAttempts.value + 1, MAX_ATTEMPTS)
-      error.value = e.response?.data?.message ?? t('auth.invalidCredentials')
-      triggerShake()
+      error.value = t('auth.loginUnavailable')
     }
   } finally {
+    clearTimeout(timeout)
+    loginRequest = undefined
     loading.value = false
   }
 }
@@ -346,6 +377,8 @@ function setLocale(l: string) {
 }
 
 onUnmounted(() => {
+  loginRequest?.abort()
+  loginRequest = undefined
   window.removeEventListener('online', retryLogout)
   if (countdownTimer) clearInterval(countdownTimer)
 })

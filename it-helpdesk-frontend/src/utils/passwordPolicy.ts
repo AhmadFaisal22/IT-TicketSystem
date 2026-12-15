@@ -1,3 +1,6 @@
+// Browser secure contexts cover HTTPS and loopback development servers.
+export const passwordEntryAllowed = window.isSecureContext
+
 /**
  * Mirrors the server's password rule (Password::defaults() in
  * AppServiceProvider): at least 8 characters with letters and numbers, at

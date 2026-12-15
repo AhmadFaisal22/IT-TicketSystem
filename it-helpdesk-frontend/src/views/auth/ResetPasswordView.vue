@@ -11,8 +11,9 @@
       <!-- Card -->
       <div class="pw-card p-8">
 
+        <p v-if="!passwordEntryAllowed" role="alert" class="text-sm text-red-700">{{ $t('auth.insecureConnection') }}</p>
         <!-- Success state -->
-        <div v-if="done" class="text-center">
+        <div v-else-if="done" class="text-center">
           <div class="w-16 h-16 bg-green-100 rounded-full flex items-center justify-center mx-auto mb-4">
             <svg class="w-8 h-8 text-green-600" fill="none" viewBox="0 0 24 24" stroke="currentColor">
               <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"/>
@@ -116,7 +117,7 @@ import { ref, onMounted } from 'vue'
 import { useRouter } from 'vue-router'
 import { consumeEmailLink } from '@/utils/emailLink'
 import { authApi } from '@/api'
-import { PASSWORD_HINT, PASSWORD_MIN_LENGTH, passwordProblem } from '@/utils/passwordPolicy'
+import { PASSWORD_HINT, PASSWORD_MIN_LENGTH, passwordEntryAllowed, passwordProblem } from '@/utils/passwordPolicy'
 
 const router = useRouter()
 

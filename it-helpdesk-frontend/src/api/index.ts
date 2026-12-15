@@ -8,18 +8,24 @@ const api = axios.create({
 
 // A link from email can open directly on a form, before any API GET has
 // established the session. Share initialization across concurrent writes.
+const loginPath = '/auth/login'
+export class MissingCsrfCookie extends Error {}
+const hasCsrfCookie = () => /(?:^|;\s*)XSRF-TOKEN=[^;]+/.test(document.cookie)
 let initializingCsrf: Promise<void> | undefined
-function ensureCsrfCookie(refresh = false) {
-  if (!refresh && document.cookie.split(';').some(cookie => cookie.trim().startsWith('XSRF-TOKEN='))) return
-  initializingCsrf ??= axios.get('/api/auth/csrf-cookie', {
+let csrfStale = false
+function ensureCsrfCookie() {
+  if (initializingCsrf) return initializingCsrf
+  if (!csrfStale && hasCsrfCookie()) return
+  initializingCsrf = axios.get('/api/auth/csrf-cookie', {
     headers: { Accept: 'application/json' }, timeout: 10000,
-  }).then(() => undefined).finally(() => { initializingCsrf = undefined })
+  }).then(() => { csrfStale = false }).finally(() => { initializingCsrf = undefined })
   return initializingCsrf
 }
 
 api.interceptors.request.use(async config => {
   if (!['get', 'head', 'options'].includes(config.method ?? 'get')) {
     await ensureCsrfCookie()
+    if (config.url === loginPath && !hasCsrfCookie()) throw new MissingCsrfCookie()
   }
   // Set JSON content-type for non-FormData requests
   if (!(config.data instanceof FormData)) {
@@ -36,14 +42,16 @@ api.interceptors.response.use(
   },
   async err => {
     const config = err.config
-    // Laravel rejects stale CSRF before the controller runs. Retry only that
-    // response once, never a timeout or an ambiguous network failure.
-    if (err.response?.status === 419 && config && !config.csrfRetried) {
+    if (err.response?.status === 419 && config && config.method !== 'get') {
+      csrfStale = true
+      // A login can also fail with 419 when Sanctum doesn't recognize the
+      // origin. Refresh on the next click, never replay the password.
+      if (config.url === loginPath || config.csrfRetried) return Promise.reject(err)
       config.csrfRetried = true
-      await ensureCsrfCookie(true)
+      await ensureCsrfCookie()
       return api.request(config)
     }
-    if (err.response?.status === 401 && !['/auth/login', '/auth/me', '/auth/logout'].includes(config?.url)) {
+    if (err.response?.status === 401 && ![loginPath, '/auth/me', '/auth/logout', '/api/auth/csrf-cookie'].includes(config?.url)) {
       window.location.replace('/login')
     }
     return Promise.reject(err)
@@ -53,10 +61,10 @@ api.interceptors.response.use(
 export default api
 
 export const authApi = {
-  login: (email: string, password: string) => api.post('/auth/login', { email, password }),
-  providers: () => api.get<{ microsoft: boolean }>('/auth/providers'),
-  redirectMicrosoft: (state: string) => api.get<{ url: string }>('/auth/redirect/microsoft', { params: { state } }),
-  me: () => api.get('/auth/me'),
+  login: (email: string, password: string, signal: AbortSignal) => api.post(loginPath, { email, password }, { signal }),
+  providers: () => api.get<{ microsoft: boolean }>('/auth/providers', { timeout: 10000 }),
+  redirectMicrosoft: (state: string) => api.get<{ url: string }>('/auth/redirect/microsoft', { params: { state }, timeout: 10000 }),
+  me: () => api.get('/auth/me', { timeout: 10000 }),
   logout: () => api.post('/auth/logout', null, { timeout: 10000 }),
   updateLocale: (locale: string) => api.patch('/auth/locale', { locale }),
   completeDepartment: (department_id: number) => api.patch('/auth/department', { department_id }),

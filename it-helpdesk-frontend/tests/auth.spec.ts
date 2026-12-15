@@ -220,6 +220,105 @@ test('logout accepts an already expired session without an offline warning', asy
   expect(await page.evaluate(() => localStorage.getItem('token'))).toBeNull()
 })
 
+async function fillSignIn(page: Page) {
+  await page.goto('/login')
+  await page.locator('#email').fill(email)
+  await page.locator('#password').fill(password)
+  return page.locator('button[type=submit]')
+}
+
+test('login 419 never replays the password and the next click refreshes CSRF', async ({ page, context, baseURL }) => {
+  await mockApi(page)
+  await context.addCookies([{ name: 'XSRF-TOKEN', value: 'stale', url: baseURL! }])
+  const tokens: string[] = []
+  await page.route('**/api/auth/login', route => {
+    tokens.push(route.request().headers()['x-xsrf-token'])
+    return route.fulfill({ status: tokens.length === 1 ? 419 : 401, json: { message: '' } })
+  })
+  const submit = await fillSignIn(page)
+  await submit.click()
+  await expect(page.getByRole('alert')).toContainText('419')
+  await expect(page.getByText('Login attempts')).toHaveCount(0)
+  expect(tokens).toEqual(['stale'])
+  await submit.click()
+  await expect(page.getByRole('alert')).toContainText('Incorrect email or password')
+  await expect(page.getByRole('alert')).toContainText('4 / 5')
+  expect(tokens).toEqual(['stale', csrf])
+})
+
+test('a missing CSRF cookie stops the login before sending any credentials', async ({ page }) => {
+  const writes = await mockApi(page)
+  await page.route('**/api/auth/csrf-cookie', route => route.fulfill({ status: 204 }))
+  const submit = await fillSignIn(page)
+  await submit.click()
+  await expect(page.getByRole('alert')).toContainText('cookies')
+  await expect(submit).toBeEnabled()
+  expect(writes).toEqual([])
+})
+
+test('login times out across CSRF and POST without counting a bad password', async ({ page }) => {
+  await page.clock.install()
+  await mockApi(page)
+  let loginCalls = 0
+  let finishCsrf!: () => void
+  const delayedCsrf = new Promise<void>(resolve => { finishCsrf = resolve })
+  await page.route('**/api/auth/csrf-cookie', async route => {
+    await delayedCsrf
+    await route.fallback()
+  })
+  await page.route('**/api/auth/login', () => { loginCalls++ })
+  const submit = await fillSignIn(page)
+  const csrfRequest = page.waitForRequest('**/api/auth/csrf-cookie')
+  await submit.click()
+  await csrfRequest
+  await page.clock.fastForward(8000)
+  finishCsrf()
+  await expect.poll(() => loginCalls).toBe(1)
+  await expect(submit).toBeDisabled()
+  await page.clock.fastForward(7100)
+  await expect(page.getByRole('alert')).toContainText('timed out')
+  await expect(submit).toBeEnabled()
+  await expect(page.getByText('Login attempts')).toHaveCount(0)
+  expect(loginCalls).toBe(1)
+})
+
+test('network failures are distinct from password failures in Chinese', async ({ page }) => {
+  await mockApi(page)
+  await page.route('**/api/auth/login', route => route.abort('failed'))
+  const submit = await fillSignIn(page)
+  await page.getByRole('button', { name: '中文' }).click()
+  await submit.click()
+  await expect(page.getByRole('alert')).toContainText('请检查网络')
+  await expect(page.getByText('登录尝试')).toHaveCount(0)
+  await expect(submit).toBeEnabled()
+})
+
+test('a network filter block does not imply an account has been disabled', async ({ page }) => {
+  await mockApi(page)
+  await page.route('**/api/auth/login', route => route.fulfill({
+    status: 403, contentType: 'text/html', body: '<p>Web page blocked</p>',
+  }))
+  const submit = await fillSignIn(page)
+  await submit.click()
+  await expect(page.getByRole('alert')).toContainText('Sign-in was blocked')
+  await expect(page.getByText('Login attempts')).toHaveCount(0)
+})
+
+test('insecure remote HTTP pages do not offer password entry', async ({ page, baseURL }) => {
+  await mockApi(page)
+  // Serve the same local build at a simulated non-loopback HTTP origin.
+  await page.route('http://helpdesk.test:8088/**', async route => {
+    const path = new URL(route.request().url()).pathname
+    if (path.startsWith('/api/')) return route.fallback()
+    return route.fulfill({ response: await page.request.get(new URL(path, baseURL).href) })
+  })
+  for (const path of ['login', 'verify-email', 'reset-password']) {
+    await page.goto('http://helpdesk.test:8088/' + path + '#token=test-link&email=' + encodeURIComponent(email))
+    await expect(page.getByRole('alert')).toContainText('HTTPS')
+    await expect(page.locator('input[type=password]')).toHaveCount(0)
+  }
+})
+
 test('password sign-in clears legacy tokens and restores the session from the server', async ({ page }) => {
   await mockApi(page)
   await page.addInitScript(() => localStorage.setItem('token', 'legacy-browser-token'))
