@@ -159,6 +159,24 @@ test('a failed transfer keeps the owner and reason until the operator retries or
   await expect(assignee).toHaveValue('8')
 })
 
+test('a delayed close event cannot clear the next assignment or carry over its private reason', async ({ page }) => {
+  await page.goto('/tickets/12')
+  await page.getByLabel('Assignee', { exact: true }).selectOption('8')
+  const dialog = page.getByRole('dialog')
+  await dialog.getByRole('textbox').fill('Only for Alex')
+  // Reopen in the same browser task so the previous native close event is still queued.
+  await dialog.evaluate(async element => {
+    const closed = new Promise<void>(resolve => element.addEventListener('close', () => resolve(), { once: true }))
+    const select = document.querySelector<HTMLSelectElement>('#ticket-assignee')!
+    element.querySelector<HTMLButtonElement>('button[type=button]')!.click()
+    select.value = ''
+    select.dispatchEvent(new Event('change', { bubbles: true }))
+    await closed
+  })
+  await expect(dialog.getByRole('button', { name: 'Confirm removal' })).toBeVisible()
+  await expect(dialog.getByRole('textbox')).toHaveValue('')
+})
+
 test('a reassignment conflict cannot overwrite a colleague’s change', async ({ page }) => {
   await page.route('**/api/tickets/12/assign', route => route.fulfill({ status: 409, json: {} }))
   await page.goto('/tickets/12')

@@ -12,7 +12,7 @@
     </select>
   </div>
 
-  <dialog ref="dialog" aria-labelledby="assignment-title" @cancel="onCancel" @close="reset"
+  <dialog ref="dialog" aria-labelledby="assignment-title" @cancel.prevent="cancel"
     class="m-auto w-[calc(100%-2rem)] max-w-md rounded-card border border-gray-200 bg-white p-0 text-gray-800 shadow-xl backdrop:bg-black/50">
     <form v-if="draft" @submit.prevent="confirm" class="p-5 sm:p-6 space-y-5">
       <div>
@@ -48,7 +48,7 @@
         <p>{{ t(`feedback.reason.${error}`) }}</p>
       </div>
       <div class="flex justify-end gap-3">
-        <button type="button" @click="dialog?.close()" :disabled="saving"
+        <button type="button" @click="cancel" :disabled="saving"
           class="px-4 py-2 border border-gray-300 rounded-lg text-sm font-medium hover:bg-gray-50 disabled:opacity-50">
           {{ t('common.cancel') }}
         </button>
@@ -103,11 +103,13 @@ async function chooseAssignee(event: Event) {
   dialog.value?.showModal()
 }
 
-function onCancel(event: Event) {
-  if (saving.value) event.preventDefault()
+function cancel() {
+  if (!saving.value) closeDialog()
 }
 
-function reset() {
+function closeDialog() {
+  // The native close event can arrive after the next selection. Clear only this draft, now.
+  dialog.value?.close()
   draft.value = null
   reason.value = ''
   failure.value = undefined
@@ -123,7 +125,7 @@ async function confirm() {
       expected_assigned_to: draft.value.from,
       reason: reason.value.trim() || null,
     })
-    dialog.value?.close()
+    closeDialog()
   } catch (e) {
     failure.value = failureReason(e)
   } finally {
