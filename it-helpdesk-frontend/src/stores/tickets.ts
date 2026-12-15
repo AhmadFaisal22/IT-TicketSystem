@@ -1,7 +1,7 @@
 import { defineStore } from 'pinia'
 import { ref } from 'vue'
 import { useLoad } from '@/composables/useLoad'
-import { ticketApi, commentApi } from '@/api'
+import { ticketApi, commentApi, type TicketAssignment } from '@/api'
 
 export interface Attachment {
   id: number
@@ -57,6 +57,7 @@ export interface TicketHistory {
   field: string | null
   old_value: string | null
   new_value: string | null
+  reason?: string | null
   created_at: string
   user: { id: number; name: string }
 }
@@ -94,12 +95,14 @@ export const useTicketStore = defineStore('tickets', () => {
     }
   }
 
-  async function assignTicket(id: number, userId: number | null) {
-    const { data } = await ticketApi.assign(id, userId)
+  async function assignTicket(id: number, assignment: TicketAssignment) {
+    const { data } = await ticketApi.assign(id, assignment)
     if (currentTicket.value?.id === id) {
       detailVersion++
       currentTicket.value.assignee = data.assignee
       currentTicket.value.assigned_to = data.assigned_to
+      currentTicket.value.first_response_at = data.first_response_at
+      currentTicket.value.histories = data.histories ?? currentTicket.value.histories
     }
   }
 

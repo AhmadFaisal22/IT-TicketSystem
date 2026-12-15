@@ -161,16 +161,29 @@
       <!-- History -->
       <div class="bg-white rounded-card shadow-soft border border-gray-100 p-4 sm:p-6">
         <h3 class="font-semibold text-gray-700 mb-4">{{ t('ticket.history') }}</h3>
-        <div class="space-y-2">
-          <div v-for="h in ticket.histories" :key="h.id"
-            class="flex items-start sm:items-center gap-3 text-xs sm:text-sm text-gray-500 flex-wrap">
-            <div class="w-1.5 h-1.5 rounded-full bg-gray-300 mt-1.5 sm:mt-0 flex-shrink-0"></div>
-            <span class="font-medium text-gray-700">{{ h.user.name }}</span>
-            <span>{{ h.action }}</span>
-            <span v-if="h.field" class="text-gray-400">{{ h.old_value }} → {{ h.new_value }}</span>
-            <span class="ml-auto text-xs text-gray-400">{{ formatDateTime(h.created_at) }}</span>
-          </div>
-        </div>
+        <ol class="space-y-3">
+          <li v-for="h in ticket.histories" :key="h.id" class="flex gap-3 text-sm text-gray-600">
+            <span class="w-1.5 h-1.5 rounded-full bg-gray-300 mt-2 shrink-0"></span>
+            <div class="min-w-0 flex-1 break-words">
+              <div class="flex flex-wrap items-baseline gap-x-2 gap-y-1">
+                <span class="font-medium text-gray-800">{{ h.user.name }}</span>
+                <span>{{ historyAction(h) }}</span>
+                <time :datetime="h.created_at" class="sm:ml-auto text-xs text-gray-500">{{ formatDateTime(h.created_at) }}</time>
+              </div>
+              <template v-if="h.field === 'assigned_to'">
+                <p class="mt-1 text-gray-800">{{ h.old_value ?? t('ticket.unassigned') }} → {{ h.new_value ?? t('ticket.unassigned') }}</p>
+                <div v-if="auth.isItStaff && h.reason" class="mt-2 rounded-lg bg-gray-50 p-3">
+                  <p class="flex items-center gap-1.5 text-xs font-medium text-gray-500">
+                    <LockClosedIcon class="w-3.5 h-3.5" aria-hidden="true" />
+                    {{ t('ticket.assignment.internalReason') }}
+                  </p>
+                  <p class="mt-1 whitespace-pre-wrap text-gray-700">{{ h.reason }}</p>
+                </div>
+              </template>
+              <p v-else-if="h.field === 'status'" class="mt-1">{{ t(`ticket.${h.old_value}`) }} → {{ t(`ticket.${h.new_value}`) }}</p>
+            </div>
+          </li>
+        </ol>
       </div>
     </div>
 
@@ -233,18 +246,7 @@
         <h3 class="font-semibold text-gray-700 mb-4">{{ t('ticket.manage') }}</h3>
 
         <LoadError v-if="staffError" :reason="staffError" :title="t('feedback.staff')" @retry="loadStaff" />
-        <div v-else class="mb-4">
-          <label for="ticket-assignee" class="block text-sm font-medium text-gray-700 mb-1">{{ t('ticket.assignee') }}</label>
-          <select id="ticket-assignee" v-model="assignedTo" @change="handleAssign"
-            :disabled="staffLoading || saving" :aria-busy="saving"
-            class="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-brand-500">
-            <option :value="null">{{ t('ticket.unassigned') }}</option>
-            <option v-if="ticket.assignee && !itStaff.some(s => s.id === ticket?.assigned_to)" :value="ticket.assigned_to" disabled>
-              {{ ticket.assignee.name }}
-            </option>
-            <option v-for="staff in itStaff" :key="staff.id" :value="staff.id">{{ staff.name }}</option>
-          </select>
-        </div>
+        <TicketAssignment v-else :ticket="ticket" :staff="itStaff" :loading="staffLoading" v-model:saving="saving" />
 
         <div>
           <label class="block text-sm font-medium text-gray-700 mb-1">{{ t('ticket.status') }}</label>
@@ -276,17 +278,18 @@ import { useLoad } from '@/composables/useLoad'
 import LoadError from '@/components/ui/LoadError.vue'
 import { useAuthStore } from '@/stores/auth'
 import { userApi, commentApi } from '@/api'
-import type { Comment, Attachment } from '@/stores/tickets'
+import type { Comment, Attachment, TicketHistory } from '@/stores/tickets'
 import { getCategoryLabel, getSubCategoryLabel } from '@/constants/categories'
 import { attachmentsFit, downloadAttachment, attachmentPreviewUrl } from '@/utils/attachments'
 import { useAttachmentPreview } from '@/composables/useAttachmentPreview'
 import { backToList } from '@/utils/backToList'
 import StatusBadge from '@/components/ui/StatusBadge.vue'
 import CategoryIcon from '@/components/tickets/CategoryIcon.vue'
+import TicketAssignment from '@/components/tickets/TicketAssignment.vue'
 import ImageLightbox from '@/components/ui/ImageLightbox.vue'
-import { ArrowDownTrayIcon, PaperClipIcon } from '@heroicons/vue/24/outline'
+import { ArrowDownTrayIcon, LockClosedIcon, PaperClipIcon } from '@heroicons/vue/24/outline'
 
-const { t, locale } = useI18n()
+const { t, te, locale } = useI18n()
 const route = useRoute()
 const router = useRouter()
 const ticketStore = useTicketStore()
@@ -301,15 +304,11 @@ const notFound = ref(false)
 const ticket = computed(() => ticketStore.currentTicket?.id === id ? ticketStore.currentTicket : null)
 let pollTimer: ReturnType<typeof setInterval> | null = null
 const comments = ref<Comment[]>([])
-const itStaff = ref<any[]>([])
+const itStaff = ref<{ id: number; name: string }[]>([])
 const newComment = ref('')
 const isInternal = ref(false)
 const submitting = ref(false)
-const assignedTo = ref<number | null>(null)
 const saving = ref(false)
-watch(() => ticket.value?.assigned_to, value => {
-  if (!saving.value) assignedTo.value = value ?? null
-})
 
 const statuses = ['open', 'in_progress', 'pending', 'resolved', 'closed']
 const availableStatuses = computed(() => statuses.filter(s => s !== ticket.value?.status))
@@ -354,8 +353,7 @@ const { load: loadComments, loading: commentsLoading, loadError: commentsError }
   useLoad(() => readComments(), showComments)
 const { load: loadStaff, loading: staffLoading, loadError: staffError } =
   useLoad(userApi.itStaff, ({ data }) => { itStaff.value = data })
-const { load: loadTicket, loading, loadError } = useLoad(() => ticketStore.fetchTicket(id), data => {
-  assignedTo.value = data.assigned_to
+const { load: loadTicket, loading, loadError } = useLoad(() => ticketStore.fetchTicket(id), () => {
   loadComments()
   if (auth.isItStaff) loadStaff()
 })
@@ -400,15 +398,9 @@ async function submitComment() {
   }
 }
 
-async function handleAssign() {
-  saving.value = true
-  try {
-    await ticketStore.assignTicket(id, assignedTo.value)
-  } finally {
-    // The store changes only after the server confirms the assignment.
-    assignedTo.value = ticket.value?.assigned_to ?? null
-    saving.value = false
-  }
+function historyAction(entry: TicketHistory) {
+  const key = entry.field === 'internal' ? 'internal' : entry.action
+  return te(`ticket.events.${key}`) ? t(`ticket.events.${key}`) : entry.action
 }
 
 async function handleStatusChange(status: string) {

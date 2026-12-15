@@ -1,5 +1,7 @@
 <?php
 
+use App\Models\Department;
+use App\Models\Ticket;
 use App\Models\User;
 use Illuminate\Contracts\Console\Kernel;
 
@@ -22,8 +24,15 @@ if ($kernel->call('migrate', ['--force' => true]) !== 0) {
     throw new RuntimeException('Could not initialize the browser test database.');
 }
 
-User::factory()->create([
+$admin = User::factory()->create([
     'name' => 'Browser fixture', 'email' => 'session@example.test',
     'email_verified_at' => now(), 'password' => getenv('HELPDESK_BROWSER_PASSWORD'),
     'role' => 'admin', 'active' => true,
+]);
+
+$department = Department::create(['name' => 'Operations', 'name_zh' => '运营部']);
+User::factory()->create(['name' => 'IT colleague', 'role' => 'it_staff', 'active' => true]);
+Ticket::create([
+    'title' => 'Browser transfer test', 'description' => 'Printer offline',
+    'department_id' => $department->id, 'created_by' => $admin->id, 'assigned_to' => $admin->id,
 ]);

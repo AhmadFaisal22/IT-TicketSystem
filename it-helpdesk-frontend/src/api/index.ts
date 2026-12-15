@@ -99,6 +99,12 @@ export const authApi = {
 
 const backgroundHeaders = { 'X-Helpdesk-Background': '1' }
 
+export interface TicketAssignment {
+  assigned_to: number | null
+  expected_assigned_to: number | null
+  reason: string | null
+}
+
 export const ticketApi = {
   list: (params?: object) => api.get('/tickets', { params }),
   get: (id: number, background = false) => api.get(`/tickets/${id}`, {
@@ -107,7 +113,7 @@ export const ticketApi = {
   create: (data: object | FormData) => api.post('/tickets', data),
   update: (id: number, data: object) => api.put(`/tickets/${id}`, data),
   updateStatus: (id: number, status: string) => api.patch(`/tickets/${id}/status`, { status }),
-  assign: (id: number, assigned_to: number | null) => api.patch(`/tickets/${id}/assign`, { assigned_to }),
+  assign: (id: number, assignment: TicketAssignment) => api.patch(`/tickets/${id}/assign`, assignment),
   delete: (id: number) => api.delete(`/tickets/${id}`),
   export: (params?: object) => api.get('/tickets/export', { params, responseType: 'blob' })
 }
