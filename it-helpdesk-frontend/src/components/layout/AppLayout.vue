@@ -152,7 +152,7 @@
 
       <!-- Page content -->
       <main class="flex-1 p-4 sm:p-6">
-        <router-view />
+        <router-view :key="$route.params.id as string" />
       </main>
     </div>
   </div>
@@ -320,7 +320,7 @@ async function handleLogout() {
 
 onMounted(() => {
   if (auth.isAuthenticated) {
-    notifStore.fetchUnreadCount()
+    return notifStore.fetchUnreadCount()
   }
 })
 </script>

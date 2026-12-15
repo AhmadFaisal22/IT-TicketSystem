@@ -102,7 +102,7 @@
           </svg>
           <div class="text-xs text-gray-700 leading-relaxed">
             {{ locale === 'zh' ? selectedSubHint.zh : selectedSubHint.en }}
-            <button v-if="resourceState === 'ready' && resourceMeta"
+            <button v-if="resourceMeta"
               type="button" @click="downloadResource" :disabled="downloading"
               class="inline-flex items-center gap-1 text-blue-500 hover:text-blue-400 underline font-medium break-all transition disabled:opacity-60">
               <svg class="w-3 h-3 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor">
@@ -111,13 +111,19 @@
               </svg>
               {{ downloading ? t('ticket.resourceDownloading') : resourceMeta.original_name }}
             </button>
-            <span v-if="resourceState === 'ready'" class="block mt-1 text-gray-500">
+            <span v-if="resourceMeta" class="block mt-1 text-gray-500">
               {{ t('ticket.resourceAttachHint') }}
             </span>
-            <span v-else-if="resourceState === 'loading'" class="text-gray-400">…</span>
-            <span v-else-if="resourceState === 'missing'" class="text-gray-500 italic">
+            <span v-else-if="resourceLoading" class="text-gray-400">…</span>
+            <span v-else-if="resourceError === 'missing'" class="text-gray-500 italic">
               {{ t('ticket.resourceMissing') }}
             </span>
+            <div v-else-if="resourceError" class="mt-1">
+              <span role="alert">{{ t('feedback.resource') }} · {{ t(`feedback.reason.${resourceError}`) }}</span>
+              <button type="button" @click="loadResource" class="ml-2 font-semibold text-blue-700 underline">
+                {{ t('feedback.retry') }}
+              </button>
+            </div>
           </div>
         </div>
       </div>
@@ -130,6 +136,7 @@ import { computed, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { CATEGORIES } from '@/constants/categories'
 import { resourceFileApi } from '@/api'
+import { useLoad } from '@/composables/useLoad'
 import CategoryIcon from '@/components/tickets/CategoryIcon.vue'
 
 const props = defineProps<{
@@ -190,24 +197,17 @@ const selectedSubHint = computed(() =>
 interface ResourceMeta { key: string; original_name: string; size: number }
 
 const resourceMeta = ref<ResourceMeta | null>(null)
-const resourceState = ref<'idle' | 'loading' | 'ready' | 'missing'>('idle')
 const downloading = ref(false)
 
-watch(() => selectedSubHint.value?.resourceKey, async (key) => {
-  resourceMeta.value = null
-  if (!key) {
-    resourceState.value = 'idle'
-    return
-  }
-  resourceState.value = 'loading'
-  try {
-    const { data } = await resourceFileApi.get(key)
-    resourceMeta.value = data
-    resourceState.value = 'ready'
-  } catch {
-    resourceState.value = 'missing'
-  }
-}, { immediate: true })
+const resourceKey = computed(() => selectedSubHint.value?.resourceKey)
+const { load: loadResource, loading: resourceLoading, loadError: resourceError } = useLoad(
+  async () => {
+    resourceMeta.value = null
+    return resourceKey.value ? (await resourceFileApi.get(resourceKey.value)).data : null
+  },
+  data => { resourceMeta.value = data },
+)
+watch(resourceKey, loadResource, { immediate: true })
 
 async function downloadResource() {
   const key = selectedSubHint.value?.resourceKey

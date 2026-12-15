@@ -1,5 +1,8 @@
 <template>
-  <div v-if="asset" class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+  <LoadError v-if="loadError" :reason="loadError" :title="t('feedback.asset')" @retry="reload">
+    <button type="button" class="text-gray-600 hover:text-gray-900" @click="goBack">{{ t('common.backToAssets') }}</button>
+  </LoadError>
+  <div v-else-if="asset" class="grid grid-cols-1 lg:grid-cols-3 gap-6">
     <!-- Back -->
     <div class="lg:col-span-3 -mb-2">
       <button @click="goBack" class="inline-flex items-center gap-1 text-sm text-gray-500 hover:text-gray-700">
@@ -31,6 +34,8 @@
           </div>
         </div>
 
+        <LoadError v-if="categoriesError && locale === 'zh'" compact
+          :reason="categoriesError" :title="t('feedback.categories')" @retry="loadCategories" />
         <dl class="grid grid-cols-2 gap-x-6 gap-y-3 mt-5 text-sm dark:break-words">
           <div><dt class="text-gray-400">{{ t('asset.category') }}</dt><dd class="text-gray-800">{{ categoryLabel(asset.category) }}</dd></div>
           <div><dt class="text-gray-400">{{ t('asset.status') }}</dt>
@@ -66,7 +71,7 @@
             <div class="flex shrink-0 items-center gap-2">
               <button type="button" @click="downloadAttachment(att)" :aria-label="t('asset.actions.download')"
                 class="text-gray-400 hover:text-red-600"><ArrowDownTrayIcon class="h-4 w-4" /></button>
-              <button @click="removeAttachment(att.id)" class="text-gray-400 hover:text-red-600">✕</button>
+              <button @click="removeAttachment(att.id)" :aria-label="t('common.delete')" class="text-gray-400 hover:text-red-600">✕</button>
             </div>
           </li>
           <li v-if="!asset.attachments?.length" class="text-sm text-gray-400">—</li>
@@ -100,6 +105,7 @@
               <MagnifyingGlassIcon class="pointer-events-none absolute left-3 top-2.5 h-4 w-4 text-gray-400" />
               <input
                 v-model="assigneeSearch"
+                :disabled="assignSaving || statusSaving"
                 type="search"
                 class="assignee-search-input"
                 :placeholder="selectedAssigneeName || t('asset.selectUser')"
@@ -150,6 +156,7 @@
                   <div v-if="assignableLoading" class="px-3 py-2 text-sm text-gray-400">
                     {{ t('common.loading') }}
                   </div>
+                  <LoadError v-else-if="assignableError" :reason="assignableError" :title="t('feedback.staff')" @retry="loadAssignableUsers()" />
                   <div v-else-if="!assignableUsers.length" class="px-3 py-2 text-sm text-gray-400">
                     {{ t('asset.noAssignableUsers') }}
                   </div>
@@ -169,8 +176,9 @@
           </div>
         </div>
         <div>
-          <label class="block text-sm font-medium text-gray-700 mb-1">{{ t('asset.actions.changeStatus') }}</label>
-          <select v-model="newStatus" @change="doStatus" class="input">
+          <label for="asset-status" class="block text-sm font-medium text-gray-700 mb-1">{{ t('asset.actions.changeStatus') }}</label>
+          <select id="asset-status" v-model="newStatus" @change="doStatus" class="input"
+            :disabled="statusSaving || assignSaving" :aria-busy="statusSaving">
             <option v-for="s in statuses" :key="s" :value="s">{{ t(`asset.status_labels.${s}`) }}</option>
           </select>
         </div>
@@ -208,9 +216,12 @@
 import { ref, computed, onMounted, onBeforeUnmount, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useI18n } from 'vue-i18n'
+import { formError } from '@/utils/requestError'
 import QRCode from 'qrcode'
 import { CheckIcon, MagnifyingGlassIcon, ArrowDownTrayIcon } from '@heroicons/vue/24/outline'
-import { useAssetStore, ASSET_STATUSES } from '@/stores/assets'
+import { useAssetStore, ASSET_STATUSES, type Asset } from '@/stores/assets'
+import { useLoad } from '@/composables/useLoad'
+import LoadError from '@/components/ui/LoadError.vue'
 import { useAuthStore } from '@/stores/auth'
 import { assetApi, userApi, assetCategoryApi } from '@/api'
 import { attachmentsFit, downloadAttachment } from '@/utils/attachments'
@@ -233,17 +244,24 @@ interface AssignableUser {
   avatar?: string | null
 }
 
-const asset = computed(() => store.currentAsset)
+const id = Number(route.params.id)
+const asset = computed(() => store.currentAsset?.id === id ? store.currentAsset : null)
 const statuses = ASSET_STATUSES
 const assignableUsers = ref<AssignableUser[]>([])
 const assignPicker = ref<HTMLElement | null>(null)
 const assigneeSearch = ref('')
 const assigneePickerOpen = ref(false)
-const assignableLoading = ref(false)
 const assignSaving = ref(false)
+const statusSaving = ref(false)
 const highlightedAssigneeIndex = ref(0)
 const categories = ref<any[]>([])
-let assignableRequestId = 0
+const { load: loadCategories, loadError: categoriesError } =
+  useLoad(assetCategoryApi.list, ({ data }) => { categories.value = data })
+// Category translations are optional. Don't report a second load error
+// when the main asset request already failed.
+watch(() => !!asset.value && locale.value === 'zh', needed => {
+  if (needed && !categories.value.length) loadCategories()
+})
 let assigneeSearchTimer: ReturnType<typeof setTimeout> | null = null
 
 function categoryLabel(name: string) {
@@ -266,21 +284,16 @@ const assignButtonLabel = computed(() =>
   assignTo.value === null ? t('asset.actions.returnToStock') : t('asset.actions.assign')
 )
 const assignButtonDisabled = computed(() =>
-  assignSaving.value || !asset.value || assignTo.value === asset.value.assigned_to
+  assignSaving.value || statusSaving.value || !asset.value || assignTo.value === asset.value.assigned_to
 )
 
-async function reload() {
-  const a = await store.fetchAsset(Number(route.params.id))
+function syncControls(a: Asset) {
   assignTo.value = a.assigned_to
   assigneeSearch.value = a.assignee?.name ?? ''
   newStatus.value = a.status
-  // Use the configured public URL so a printed label scans on phones — the
-  // current origin is often localhost (dev) or an internal host unreachable
-  // from a phone. Falls back to the current origin when unset.
-  const base = import.meta.env.VITE_PUBLIC_URL || window.location.origin
-  qrDataUrl.value = await QRCode.toDataURL(`${base}/assets/${a.id}`)
-  await loadAssignableUsers(assigneeSearch.value, a.assigned_to)
 }
+
+const { load: reload, loadError } = useLoad(() => store.fetchAsset(id), syncControls)
 
 function goBack() {
   backToList(router, '/assets')
@@ -288,53 +301,46 @@ function goBack() {
 
 async function handleDelete() {
   if (!confirm(t('asset.deleteConfirm', { tag: asset.value!.asset_tag }))) return
-  try {
-    await assetApi.remove(asset.value!.id)
-    goBack()
-  } catch (e: any) {
-    alert(e?.response?.data?.message || t('common.error'))
-  }
+  await assetApi.remove(id)
+  goBack()
 }
 
 async function doAssign() {
-  if (!asset.value || assignSaving.value) return
+  if (assignButtonDisabled.value) return
 
   assignSaving.value = true
   try {
-    await store.assignAsset(asset.value.id, assignTo.value)
+    await store.assignAsset(id, assignTo.value)
     assigneePickerOpen.value = false
-    await reload()
+    if (asset.value) await reload()
   } finally {
+    if (asset.value) syncControls(asset.value)
     assignSaving.value = false
   }
 }
 
 async function doStatus() {
-  await store.changeStatus(asset.value!.id, newStatus.value)
-  await reload()
-}
-
-async function loadAssignableUsers(search = assigneeSearch.value, selectedId = assignTo.value) {
-  const requestId = ++assignableRequestId
-  assignableLoading.value = true
-
+  statusSaving.value = true
   try {
-    const { data } = await userApi.assignable({
-      search: search.trim() || undefined,
-      selected_id: selectedId ?? undefined,
-      limit: 25,
-    })
-
-    if (requestId === assignableRequestId) {
-      assignableUsers.value = data
-      highlightedAssigneeIndex.value = 0
-    }
+    await store.changeStatus(id, newStatus.value)
+    if (asset.value) await reload()
   } finally {
-    if (requestId === assignableRequestId) {
-      assignableLoading.value = false
-    }
+    if (asset.value) newStatus.value = asset.value.status
+    statusSaving.value = false
   }
 }
+
+const { load: loadAssignableUsers, loading: assignableLoading, loadError: assignableError } = useLoad(() => {
+  assignableUsers.value = []
+  return userApi.assignable({
+    search: assigneeSearch.value.trim() || undefined,
+    selected_id: assignTo.value ?? undefined,
+    limit: 25,
+  })
+}, ({ data }) => {
+  assignableUsers.value = data
+  highlightedAssigneeIndex.value = 0
+})
 
 function openAssigneePicker() {
   assigneePickerOpen.value = true
@@ -407,8 +413,8 @@ async function onUpload(e: Event) {
     files.forEach(f => fd.append('attachments[]', f))
     await assetApi.uploadAttachments(asset.value!.id, fd)
     await reload()
-  } catch (e: any) {
-    uploadError.value = e?.response?.data?.message || t('common.error')
+  } catch (e) {
+    uploadError.value = formError(e, t)
   }
 }
 
@@ -470,13 +476,13 @@ function valueLabel(h: { field: string | null }, value: string | null) {
   return value
 }
 
-watch(() => route.params.id, () => {
-  void reload()
-})
 onMounted(async () => {
   document.addEventListener('click', onDocumentClick)
-  const [, catRes] = await Promise.all([reload(), assetCategoryApi.list()])
-  categories.value = catRes.data
+  store.currentAsset = null
+  reload()
+  // Labels must use the public URL so they scan outside the office.
+  const base = import.meta.env.VITE_PUBLIC_URL || window.location.origin
+  qrDataUrl.value = await QRCode.toDataURL(`${base}/assets/${id}`)
 })
 
 onBeforeUnmount(() => {

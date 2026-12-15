@@ -13,7 +13,7 @@
           <option v-for="s in statuses" :key="s" :value="s">{{ t(`asset.status_labels.${s}`) }}</option>
         </select>
 
-        <select v-model="filters.category" @change="onFilterChange"
+        <select v-model="filters.category" :disabled="filtersLoading || !!filtersError" @change="onFilterChange"
           class="px-3 py-2 border border-gray-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-brand-500">
           <option value="">{{ t('common.all') }} {{ t('asset.category') }}</option>
           <option v-for="c in categories" :key="c.id" :value="c.name">
@@ -21,7 +21,7 @@
           </option>
         </select>
 
-        <select v-model="filters.department_id" @change="onFilterChange"
+        <select v-model="filters.department_id" :disabled="filtersLoading || !!filtersError" @change="onFilterChange"
           class="px-3 py-2 border border-gray-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-brand-500">
           <option value="">{{ t('common.all') }} {{ t('asset.department') }}</option>
           <option v-for="d in departments" :key="d.id" :value="d.id">
@@ -29,7 +29,7 @@
           </option>
         </select>
 
-        <select v-model="filters.location" @change="onFilterChange"
+        <select v-model="filters.location" :disabled="filtersLoading || !!filtersError" @change="onFilterChange"
           class="px-3 py-2 border border-gray-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-brand-500">
           <option value="">{{ t('common.all') }} {{ t('asset.location') }}</option>
           <option v-for="l in locations" :key="l.id" :value="l.name">
@@ -42,13 +42,13 @@
           ✕ {{ t('common.resetFilters') }}
         </button>
 
-        <button @click="triggerImport"
+        <button @click="triggerImport" :disabled="importing"
           class="px-3 py-2 border border-gray-300 rounded-lg text-sm text-gray-700 hover:bg-gray-50">
           {{ t('asset.importBtn') }}
         </button>
         <input ref="importInput" type="file" accept=".xlsx,.xls,.csv" class="hidden" @change="onImport" />
 
-        <button @click="onExport"
+        <button @click="onExport" :disabled="exporting"
           class="px-3 py-2 border border-gray-300 rounded-lg text-sm text-gray-700 hover:bg-gray-50">
           {{ t('asset.exportBtn') }}
         </button>
@@ -58,6 +58,8 @@
           + {{ t('asset.actions.create') }}
         </router-link>
       </div>
+      <LoadError v-if="filtersError && !store.loading && !store.loadError" compact
+        :reason="filtersError" :title="t('feedback.filters')" @retry="loadFilters" />
     </div>
 
     <!-- List -->
@@ -66,6 +68,9 @@
         <div class="w-8 h-8 border-4 border-red-600 border-t-transparent rounded-full animate-spin mx-auto mb-2"></div>
         {{ t('common.loading') }}
       </div>
+
+      <LoadError v-else-if="store.loadError" :reason="store.loadError"
+        :title="t('feedback.assets')" @retry="fetchData" />
 
       <div v-else-if="!store.assets.length" class="p-12 text-center">
         <p class="text-gray-400 mb-3">{{ t('asset.noAssets') }}</p>
@@ -169,7 +174,7 @@
         </table>
       </template>
 
-      <div v-if="store.pagination.last_page > 1"
+      <div v-if="!store.loading && !store.loadError && store.pagination.last_page > 1"
         class="px-4 py-3 border-t flex items-center justify-between text-sm text-gray-600">
         <span>{{ store.pagination.total }} total</span>
         <div class="flex gap-1 flex-wrap">
@@ -191,6 +196,9 @@ import { useI18n } from 'vue-i18n'
 import { useDebounceFn } from '@vueuse/core'
 import { useAssetStore, ASSET_STATUSES, type Asset } from '@/stores/assets'
 import { useAuthStore } from '@/stores/auth'
+import { useFeedbackStore } from '@/stores/feedback'
+import { useLoad } from '@/composables/useLoad'
+import LoadError from '@/components/ui/LoadError.vue'
 import { assetApi, assetCategoryApi, assetLocationApi, departmentApi } from '@/api'
 
 const { t, locale } = useI18n()
@@ -198,10 +206,21 @@ const route = useRoute()
 const router = useRouter()
 const store = useAssetStore()
 const auth = useAuthStore()
+const feedback = useFeedbackStore()
+const importing = ref(false)
+const exporting = ref(false)
 
 const categories = ref<any[]>([])
 const departments = ref<any[]>([])
 const locations = ref<any[]>([])
+const { load: loadFilters, loadError: filtersError, loading: filtersLoading } = useLoad(
+  () => Promise.all([assetCategoryApi.list(), departmentApi.list(), assetLocationApi.list()]),
+  ([cats, depts, locs]) => {
+    categories.value = cats.data
+    departments.value = depts.data
+    locations.value = locs.data
+  },
+)
 const statuses = ASSET_STATUSES
 
 function categoryLabel(name: string) {
@@ -248,6 +267,7 @@ function syncQuery() {
 
 function fetchData() {
   syncQuery()
+  if (filtersError.value) loadFilters()
   store.fetchAssets({ ...filters, page: currentPage.value, sort: sortBy.value, dir: sortDir.value })
 }
 
@@ -291,35 +311,36 @@ async function onImport(e: Event) {
   if (!file) return
   const fd = new FormData()
   fd.append('file', file)
+  importing.value = true
   try {
     const { data } = await assetApi.import(fd)
-    alert(t('asset.importResult', { created: data.created, rejected: data.rejected.length }))
+    feedback.show({ title: 'importResult', created: data.created, rejected: data.rejected.length })
     fetchData()
-  } catch (err: any) {
-    alert(err?.response?.data?.message || 'Import failed.')
   } finally {
+    importing.value = false
     if (importInput.value) importInput.value.value = ''
   }
 }
 
 async function onExport() {
-  const { data } = await assetApi.export({ ...filters })
-  const url = URL.createObjectURL(data)
-  const link = document.createElement('a')
-  link.href = url
-  link.download = 'assets.xlsx'
-  link.click()
-  URL.revokeObjectURL(url)
+  exporting.value = true
+  try {
+    const { data } = await assetApi.export({ ...filters })
+    const url = URL.createObjectURL(data)
+    const link = document.createElement('a')
+    link.href = url
+    link.download = 'assets.xlsx'
+    link.click()
+    URL.revokeObjectURL(url)
+  } finally {
+    exporting.value = false
+  }
 }
 
 async function handleDelete(a: Asset) {
   if (!confirm(t('asset.deleteConfirm', { tag: a.asset_tag }))) return
-  try {
-    await assetApi.remove(a.id)
-    fetchData()
-  } catch (e: any) {
-    alert(e?.response?.data?.message || t('common.error'))
-  }
+  await assetApi.remove(a.id)
+  fetchData()
 }
 
 function statusClass(s: string) {
@@ -333,13 +354,8 @@ function statusClass(s: string) {
   return map[s] || 'bg-gray-100 text-gray-600'
 }
 
-onMounted(async () => {
+onMounted(() => {
   fetchData()
-  const [cats, depts, locs] = await Promise.all([
-    assetCategoryApi.list(), departmentApi.list(), assetLocationApi.list(),
-  ])
-  categories.value = cats.data
-  departments.value = depts.data
-  locations.value = locs.data
+  loadFilters()
 })
 </script>

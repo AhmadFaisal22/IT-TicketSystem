@@ -36,6 +36,7 @@
         {{ t('common.loading') }}
       </div>
 
+      <LoadError v-else-if="loadError" :reason="loadError" @retry="loadUsers" />
       <!-- Desktop table -->
       <div v-else class="overflow-x-auto">
         <table class="w-full">
@@ -73,7 +74,7 @@
                 {{ locale === 'zh' ? user.department?.name_zh : user.department?.name || '—' }}
               </td>
               <td class="px-4 py-3 hidden lg:table-cell">
-                <button @click="toggleActive(user)"
+                <button @click="toggleActive(user)" :disabled="toggling.has(user.id)"
                   class="px-2 py-0.5 rounded-full text-xs font-medium transition"
                   :class="user.active ? 'bg-green-100 text-green-700 hover:bg-green-200' : 'bg-gray-100 text-gray-500 hover:bg-gray-200'">
                   {{ user.active ? t('admin.users.active') : t('admin.users.inactive') }}
@@ -172,7 +173,9 @@
             <!-- Department -->
             <div>
               <label class="block text-sm font-medium text-gray-700 mb-1">{{ t('admin.users.department') }}</label>
-              <select v-model="form.department_id"
+              <LoadError v-if="departmentsError" compact :reason="departmentsError"
+                :title="t('feedback.options')" @retry="loadDepartments" />
+              <select v-else v-model="form.department_id" :disabled="departmentsLoading"
                 class="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-brand-500">
                 <option :value="null">—</option>
                 <option v-for="d in departments" :key="d.id" :value="d.id">
@@ -182,7 +185,7 @@
             </div>
 
             <!-- Error -->
-            <p v-if="modal.error" class="text-sm text-red-600 bg-red-50 px-3 py-2 rounded-lg">{{ modal.error }}</p>
+            <p v-if="modal.error" role="alert" class="text-sm text-red-600 bg-red-50 px-3 py-2 rounded-lg">{{ modal.error }}</p>
 
             <!-- Actions -->
             <div class="flex gap-3 pt-2">
@@ -190,7 +193,7 @@
                 class="flex-1 px-4 py-2 border border-gray-300 text-gray-700 rounded-lg text-sm font-medium hover:bg-gray-50 transition">
                 {{ t('common.cancel') }}
               </button>
-              <button type="submit" :disabled="modal.saving"
+              <button type="submit" :disabled="modal.saving || departmentsLoading || !!departmentsError"
                 class="flex-1 bg-red-600 hover:bg-red-700 disabled:opacity-60 text-white px-4 py-2 rounded-lg text-sm font-medium transition">
                 {{ modal.saving ? t('common.loading') : t('common.save') }}
               </button>
@@ -203,17 +206,23 @@
 </template>
 
 <script setup lang="ts">
-import { ref, reactive, onMounted } from 'vue'
+import { ref, reactive, onMounted, onBeforeUnmount } from 'vue'
+import { useLoad } from '@/composables/useLoad'
+import LoadError from '@/components/ui/LoadError.vue'
 import { useI18n } from 'vue-i18n'
+import { formError } from '@/utils/requestError'
 import { userApi, departmentApi } from '@/api'
 
 const { t, locale } = useI18n()
 const users = ref<any[]>([])
 const departments = ref<any[]>([])
-const loading = ref(false)
+const { load: loadDepartments, loadError: departmentsError, loading: departmentsLoading } =
+  useLoad(departmentApi.list, ({ data }) => { departments.value = data })
+const toggling = ref(new Set<number>())
 const filters = reactive({ role: '', search: '' })
 
 let searchTimer: ReturnType<typeof setTimeout> | undefined
+onBeforeUnmount(() => clearTimeout(searchTimer))
 function onSearchInput() {
   clearTimeout(searchTimer)
   searchTimer = setTimeout(loadUsers, 300)
@@ -235,15 +244,10 @@ const form = reactive({
   department_id: null as number | null
 })
 
-async function loadUsers() {
-  loading.value = true
-  try {
-    const { data } = await userApi.list(filters)
-    users.value = data.data
-  } finally {
-    loading.value = false
-  }
-}
+const { loading, loadError, load: loadUsers } = useLoad(
+  () => userApi.list({ ...filters }),
+  ({ data }) => { users.value = data.data },
+)
 
 function openCreate() {
   modal.editing = false
@@ -274,6 +278,7 @@ function closeModal() {
 }
 
 async function submitModal() {
+  if (modal.saving || departmentsLoading.value || departmentsError.value) return
   modal.saving = true
   modal.error = ''
   try {
@@ -295,11 +300,11 @@ async function submitModal() {
     modal.open = false
     await loadUsers()
   } catch (e: any) {
-    const errors = e?.response?.data?.errors
+    const errors = e?.response?.status === 422 && e.response.data?.errors
     if (errors) {
       modal.error = Object.values(errors).flat().join(' ')
     } else {
-      modal.error = e?.response?.data?.message || t('common.error')
+      modal.error = formError(e, t)
     }
   } finally {
     modal.saving = false
@@ -307,19 +312,21 @@ async function submitModal() {
 }
 
 async function toggleActive(user: any) {
-  await userApi.toggleActive(user.id)
-  user.active = !user.active
+  if (toggling.value.has(user.id)) return
+  toggling.value.add(user.id)
+  try {
+    const { data } = await userApi.toggleActive(user.id)
+    user.active = data.active
+  } finally {
+    toggling.value.delete(user.id)
+  }
 }
 
 async function handleDelete(user: any) {
   const msg = t('admin.users.deleteConfirm', { name: user.name })
   if (!confirm(msg)) return
-  try {
-    await userApi.delete(user.id)
-    await loadUsers()
-  } catch (e: any) {
-    alert(e?.response?.data?.message || t('common.error'))
-  }
+  await userApi.delete(user.id)
+  await loadUsers()
 }
 
 function roleClass(role: string) {
@@ -331,9 +338,8 @@ function roleClass(role: string) {
   return map[role] || 'bg-gray-100 text-gray-600'
 }
 
-onMounted(async () => {
-  await loadUsers()
-  const { data } = await departmentApi.list()
-  departments.value = data
+onMounted(() => {
+  loadUsers()
+  loadDepartments()
 })
 </script>

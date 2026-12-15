@@ -1,5 +1,6 @@
 import { defineStore } from 'pinia'
 import { ref } from 'vue'
+import { useLoad } from '@/composables/useLoad'
 import { ticketApi, commentApi } from '@/api'
 
 export interface Attachment {
@@ -64,23 +65,18 @@ export const useTicketStore = defineStore('tickets', () => {
   const tickets = ref<Ticket[]>([])
   const currentTicket = ref<Ticket | null>(null)
   const pagination = ref({ current_page: 1, last_page: 1, total: 0 })
-  const loading = ref(false)
+  const { loading, loadError, load: fetchTickets } = useLoad(ticketApi.list, ({ data }) => {
+    tickets.value = data.data
+    pagination.value = { current_page: data.current_page, last_page: data.last_page, total: data.total }
+  })
 
-  async function fetchTickets(params?: object) {
-    loading.value = true
-    try {
-      const { data } = await ticketApi.list(params)
-      tickets.value = data.data
-      pagination.value = { current_page: data.current_page, last_page: data.last_page, total: data.total }
-    } finally {
-      loading.value = false
-    }
-  }
-
+  // A poll that started before a successful assignment must not undo it.
+  let detailVersion = 0
   async function fetchTicket(id: number, background = false) {
+    const version = ++detailVersion
     const { data } = await ticketApi.get(id, background)
-    currentTicket.value = data
-    return data
+    if (version === detailVersion) currentTicket.value = data
+    return data as Ticket
   }
 
   async function createTicket(payload: object | FormData) {
@@ -89,9 +85,9 @@ export const useTicketStore = defineStore('tickets', () => {
   }
 
   async function updateStatus(id: number, status: string) {
-    await ticketApi.updateStatus(id, status)
+    const { data } = await ticketApi.updateStatus(id, status)
     if (currentTicket.value?.id === id) {
-      currentTicket.value.status = status as Ticket['status']
+      currentTicket.value.status = data.status
       // Re-fetch so the History timeline (and SLA fields) reflect the change
       // immediately, instead of only after a manual page reload.
       await fetchTicket(id)
@@ -101,8 +97,9 @@ export const useTicketStore = defineStore('tickets', () => {
   async function assignTicket(id: number, userId: number | null) {
     const { data } = await ticketApi.assign(id, userId)
     if (currentTicket.value?.id === id) {
+      detailVersion++
       currentTicket.value.assignee = data.assignee
-      currentTicket.value.assigned_to = userId
+      currentTicket.value.assigned_to = data.assigned_to
     }
   }
 
@@ -124,7 +121,7 @@ export const useTicketStore = defineStore('tickets', () => {
   }
 
   return {
-    tickets, currentTicket, pagination, loading,
+    tickets, currentTicket, pagination, loading, loadError,
     fetchTickets, fetchTicket, createTicket, updateStatus, assignTicket, addComment
   }
 })

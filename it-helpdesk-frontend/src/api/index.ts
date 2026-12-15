@@ -1,10 +1,21 @@
-import axios from 'axios'
+import axios, { AxiosError, type AxiosResponse } from 'axios'
 import { sessionDeadline } from '@/utils/sessionActivity'
 
 const api = axios.create({
   baseURL: '/api',
   headers: { 'Accept': 'application/json' }
 })
+
+// A proxy can return an HTML sign-in/block page with HTTP 200, including
+// for a file download. Never treat that as saved data or a valid file.
+function checkResponse(res: AxiosResponse) {
+  const type = String(res.headers['content-type'] ?? '')
+  if (res.status !== 204 && (/^text\/html\b/i.test(type) ||
+      (typeof res.data === 'string' && res.data.trimStart().startsWith('<')) ||
+      (res.config.responseType === 'blob' && /^application\/json\b/i.test(type)))) {
+    throw new AxiosError('Unexpected API response', AxiosError.ERR_BAD_RESPONSE, res.config, res.request, res)
+  }
+}
 
 // A link from email can open directly on a form, before any API GET has
 // established the session. Share initialization across concurrent writes.
@@ -18,11 +29,18 @@ function ensureCsrfCookie() {
   if (!csrfStale && hasCsrfCookie()) return
   initializingCsrf = axios.get('/api/auth/csrf-cookie', {
     headers: { Accept: 'application/json' }, timeout: 10000,
-  }).then(() => { csrfStale = false }).finally(() => { initializingCsrf = undefined })
+  }).then(res => {
+    checkResponse(res)
+    csrfStale = false
+  }).finally(() => { initializingCsrf = undefined })
   return initializingCsrf
 }
 
 api.interceptors.request.use(async config => {
+  // Bound ordinary requests without cutting off larger uploads or exports.
+  if (!config.timeout && config.responseType !== 'blob' && !(config.data instanceof FormData)) {
+    config.timeout = 30_000
+  }
   if (!['get', 'head', 'options'].includes(config.method ?? 'get')) {
     await ensureCsrfCookie()
     if (config.url === loginPath && !hasCsrfCookie()) throw new MissingCsrfCookie()
@@ -36,6 +54,7 @@ api.interceptors.request.use(async config => {
 
 api.interceptors.response.use(
   res => {
+    checkResponse(res)
     const seconds = Number(res.headers['x-session-idle-seconds'])
     if (seconds > 0) sessionDeadline.value = Date.now() + 1000 * seconds
     return res
@@ -143,7 +162,7 @@ export const resourceFileApi = {
 
 export const notificationApi = {
   list: () => api.get('/notifications'),
-  unreadCount: () => api.get('/notifications/unread-count'),
+  unreadCount: () => api.get('/notifications/unread-count', { headers: backgroundHeaders }),
   markRead: (id: string) => api.patch(`/notifications/${id}/read`),
   markAllRead: () => api.patch('/notifications/mark-all-read'),
   clearRead: () => api.delete('/notifications/read')

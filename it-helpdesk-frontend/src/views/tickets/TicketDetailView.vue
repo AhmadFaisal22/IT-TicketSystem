@@ -4,7 +4,7 @@
     {{ t('common.loading') }}
   </div>
 
-  <div v-else-if="notFound" class="flex flex-col items-center justify-center py-20 text-center">
+  <div v-else-if="notFound || loadError === 'missing'" class="flex flex-col items-center justify-center py-20 text-center">
     <svg class="w-12 h-12 text-gray-300 mb-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
       <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5"
         d="M9.75 9.75l4.5 4.5m0-4.5l-4.5 4.5M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
@@ -15,6 +15,10 @@
       {{ t('common.backToTickets') }}
     </router-link>
   </div>
+
+  <LoadError v-else-if="loadError" :reason="loadError" :title="t('feedback.ticket')" @retry="loadTicket">
+    <button type="button" class="text-gray-600 hover:text-gray-900" @click="goBack">{{ t('common.backToTickets') }}</button>
+  </LoadError>
 
   <div v-else-if="ticket" class="max-w-5xl mx-auto grid grid-cols-1 lg:grid-cols-3 gap-4">
     <!-- Back -->
@@ -78,7 +82,9 @@
       <div class="bg-white rounded-card shadow-soft border border-gray-100 p-4 sm:p-6">
         <h3 class="font-semibold text-gray-700 mb-4">{{ t('comment.title') }}</h3>
 
-        <div v-if="!comments.length" class="text-sm text-gray-400 text-center py-6">
+        <LoadError v-if="commentsError" :reason="commentsError" :title="t('feedback.comments')" @retry="loadComments" />
+        <div v-else-if="commentsLoading" class="text-sm text-gray-500 text-center py-6">{{ t('common.loading') }}</div>
+        <div v-else-if="!comments.length" class="text-sm text-gray-400 text-center py-6">
           {{ t('comment.noComments') }}
         </div>
 
@@ -93,7 +99,7 @@
               <div class="flex items-center gap-2 mb-1 flex-wrap">
                 <span class="text-sm font-medium text-gray-800">{{ comment.user.name }}</span>
                 <span v-if="comment.is_internal" class="text-xs bg-yellow-100 text-yellow-700 px-1.5 py-0.5 rounded">
-                  Internal
+                  {{ t('comment.private') }}
                 </span>
                 <span class="text-xs text-gray-400">{{ formatDateTime(comment.created_at) }}</span>
               </div>
@@ -154,7 +160,7 @@
 
       <!-- History -->
       <div class="bg-white rounded-card shadow-soft border border-gray-100 p-4 sm:p-6">
-        <h3 class="font-semibold text-gray-700 mb-4">History</h3>
+        <h3 class="font-semibold text-gray-700 mb-4">{{ t('ticket.history') }}</h3>
         <div class="space-y-2">
           <div v-for="h in ticket.histories" :key="h.id"
             class="flex items-start sm:items-center gap-3 text-xs sm:text-sm text-gray-500 flex-wrap">
@@ -173,7 +179,7 @@
 
       <!-- Details -->
       <div class="bg-white rounded-card shadow-soft border border-gray-100 p-4 sm:p-5">
-        <h3 class="font-semibold text-gray-700 mb-4">Details</h3>
+        <h3 class="font-semibold text-gray-700 mb-4">{{ t('ticket.details') }}</h3>
         <dl class="space-y-3 text-sm">
           <div>
             <dt class="text-gray-500">{{ t('ticket.priority') }}</dt>
@@ -224,13 +230,18 @@
 
       <!-- IT Actions (staff only) -->
       <div v-if="auth.isItStaff" class="bg-white rounded-card shadow-soft border border-gray-100 p-4 sm:p-5">
-        <h3 class="font-semibold text-gray-700 mb-4">Actions</h3>
+        <h3 class="font-semibold text-gray-700 mb-4">{{ t('ticket.manage') }}</h3>
 
-        <div class="mb-4">
-          <label class="block text-sm font-medium text-gray-700 mb-1">{{ t('ticket.assignee') }}</label>
-          <select v-model="assignedTo" @change="handleAssign"
+        <LoadError v-if="staffError" :reason="staffError" :title="t('feedback.staff')" @retry="loadStaff" />
+        <div v-else class="mb-4">
+          <label for="ticket-assignee" class="block text-sm font-medium text-gray-700 mb-1">{{ t('ticket.assignee') }}</label>
+          <select id="ticket-assignee" v-model="assignedTo" @change="handleAssign"
+            :disabled="staffLoading || saving" :aria-busy="saving"
             class="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-brand-500">
             <option :value="null">{{ t('ticket.unassigned') }}</option>
+            <option v-if="ticket.assignee && !itStaff.some(s => s.id === ticket?.assigned_to)" :value="ticket.assigned_to" disabled>
+              {{ ticket.assignee.name }}
+            </option>
             <option v-for="staff in itStaff" :key="staff.id" :value="staff.id">{{ staff.name }}</option>
           </select>
         </div>
@@ -238,7 +249,7 @@
         <div>
           <label class="block text-sm font-medium text-gray-700 mb-1">{{ t('ticket.status') }}</label>
           <div class="flex flex-col gap-2">
-            <button v-for="s in availableStatuses" :key="s" @click="handleStatusChange(s)"
+            <button v-for="s in availableStatuses" :key="s" @click="handleStatusChange(s)" :disabled="saving"
               class="w-full px-3 py-2 border rounded-lg text-sm font-medium transition text-left"
               :class="ticket.status === s
                 ? 'border-red-500 bg-red-50 text-red-700'
@@ -258,8 +269,11 @@
 <script setup lang="ts">
 import { ref, computed, watch, onMounted, onUnmounted } from 'vue'
 import { useI18n } from 'vue-i18n'
+import { formError } from '@/utils/requestError'
 import { useRoute, useRouter } from 'vue-router'
 import { useTicketStore } from '@/stores/tickets'
+import { useLoad } from '@/composables/useLoad'
+import LoadError from '@/components/ui/LoadError.vue'
 import { useAuthStore } from '@/stores/auth'
 import { userApi, commentApi } from '@/api'
 import type { Comment, Attachment } from '@/stores/tickets'
@@ -282,9 +296,9 @@ function goBack() {
   backToList(router, '/tickets')
 }
 
-const loading = ref(true)
+const id = Number(route.params.id)
 const notFound = ref(false)
-const ticket = computed(() => ticketStore.currentTicket)
+const ticket = computed(() => ticketStore.currentTicket?.id === id ? ticketStore.currentTicket : null)
 let pollTimer: ReturnType<typeof setInterval> | null = null
 const comments = ref<Comment[]>([])
 const itStaff = ref<any[]>([])
@@ -292,6 +306,10 @@ const newComment = ref('')
 const isInternal = ref(false)
 const submitting = ref(false)
 const assignedTo = ref<number | null>(null)
+const saving = ref(false)
+watch(() => ticket.value?.assigned_to, value => {
+  if (!saving.value) assignedTo.value = value ?? null
+})
 
 const statuses = ['open', 'in_progress', 'pending', 'resolved', 'closed']
 const availableStatuses = computed(() => statuses.filter(s => s !== ticket.value?.status))
@@ -316,11 +334,31 @@ async function loadImagePreviews(attachments: Attachment[]) {
 
 watch(() => ticket.value?.attachments, atts => loadImagePreviews(atts ?? []), { immediate: true })
 
-async function loadComments(background = false) {
-  const { data } = await commentApi.list(Number(route.params.id), background)
+function showComments(data: Comment[]) {
   comments.value = data
-  loadImagePreviews(comments.value.flatMap(c => c.attachments ?? []))
+  loadImagePreviews(data.flatMap(c => c.attachments ?? []))
 }
+
+async function readComments(background = false) {
+  const count = comments.value.length
+  const { data } = await commentApi.list(id, background)
+  // A slow read may predate a reply just confirmed by the server.
+  const rows: Comment[] = data
+  for (const reply of comments.value.slice(count)) {
+    if (!rows.some(row => row.id === reply.id)) rows.push(reply)
+  }
+  return rows
+}
+
+const { load: loadComments, loading: commentsLoading, loadError: commentsError } =
+  useLoad(() => readComments(), showComments)
+const { load: loadStaff, loading: staffLoading, loadError: staffError } =
+  useLoad(userApi.itStaff, ({ data }) => { itStaff.value = data })
+const { load: loadTicket, loading, loadError } = useLoad(() => ticketStore.fetchTicket(id), data => {
+  assignedTo.value = data.assigned_to
+  loadComments()
+  if (auth.isItStaff) loadStaff()
+})
 
 // Comment attachment upload (IT staff tool)
 const commentFileInput = ref<HTMLInputElement | null>(null)
@@ -348,69 +386,73 @@ async function submitComment() {
   commentError.value = ''
   try {
     const c = await ticketStore.addComment(
-      Number(route.params.id), newComment.value.trim(), isInternal.value, commentFiles.value
+      id, newComment.value.trim(), isInternal.value, commentFiles.value
     )
-    comments.value.push(c)
+    if (!comments.value.some(row => row.id === c.id)) comments.value.push(c)
     loadImagePreviews(c.attachments ?? [])
     newComment.value = ''
     isInternal.value = false
     commentFiles.value = []
-  } catch (e: any) {
-    commentError.value = e?.response?.data?.message || t('common.error')
+  } catch (e) {
+    commentError.value = formError(e, t)
   } finally {
     submitting.value = false
   }
 }
 
 async function handleAssign() {
-  await ticketStore.assignTicket(Number(route.params.id), assignedTo.value)
+  saving.value = true
+  try {
+    await ticketStore.assignTicket(id, assignedTo.value)
+  } finally {
+    // The store changes only after the server confirms the assignment.
+    assignedTo.value = ticket.value?.assigned_to ?? null
+    saving.value = false
+  }
 }
 
 async function handleStatusChange(status: string) {
-  await ticketStore.updateStatus(Number(route.params.id), status)
+  saving.value = true
+  try {
+    await ticketStore.updateStatus(id, status)
+  } finally {
+    saving.value = false
+  }
 }
 
 function formatDateTime(dt: string) {
   return new Date(dt).toLocaleString()
 }
 
-onMounted(async () => {
-  const id = Number(route.params.id)
+onMounted(() => {
   ticketStore.currentTicket = null
-  try {
-    await ticketStore.fetchTicket(id)
-    assignedTo.value = ticket.value?.assigned_to ?? null
-    await loadComments()
-    if (auth.isItStaff) {
-      const { data } = await userApi.itStaff()
-      itStaff.value = data
-    }
-  } catch (e: any) {
-    if (e?.response?.status === 404) notFound.value = true
-    else throw e
-  } finally {
-    loading.value = false
-  }
+  loadTicket()
 
-  if (notFound.value) return
-
+  let polling = false
   pollTimer = setInterval(async () => {
-    if (document.hidden) return
+    if (document.hidden || !ticket.value || polling || saving.value || submitting.value) return
+    polling = true
     try {
       await ticketStore.fetchTicket(id, true)
-      await loadComments(true)
+      if (pollTimer && !commentsError.value && !commentsLoading.value && !submitting.value) {
+        const data = await readComments(true)
+        if (pollTimer && !submitting.value) showComments(data)
+      }
     } catch (e: any) {
-      if (e?.response?.status === 404) {
+      if (pollTimer && e?.response?.status === 404 && e.config?.url === `/tickets/${id}`) {
         notFound.value = true
         ticketStore.currentTicket = null
-        if (pollTimer) clearInterval(pollTimer)
+        clearInterval(pollTimer)
       }
+    } finally {
+      polling = false
     }
   }, 30000)
 })
 
 onUnmounted(() => {
   if (pollTimer) clearInterval(pollTimer)
+  pollTimer = null
   Object.values(previewUrls.value).forEach(url => URL.revokeObjectURL(url))
 })
 </script>

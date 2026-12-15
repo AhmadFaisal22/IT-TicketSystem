@@ -1,6 +1,7 @@
 import { defineStore } from 'pinia'
 import { ref } from 'vue'
 import { notificationApi } from '@/api'
+import { useLoad } from '@/composables/useLoad'
 
 export interface AppNotification {
   id: string
@@ -28,10 +29,9 @@ export const useNotificationStore = defineStore('notifications', () => {
     unreadCount.value = data.count
   }
 
-  async function fetchAll() {
-    const { data } = await notificationApi.list()
+  const { loading, loadError, load: fetchAll } = useLoad(notificationApi.list, ({ data }) => {
     notifications.value = data.data
-  }
+  })
 
   async function markRead(id: string) {
     await notificationApi.markRead(id)
@@ -51,5 +51,5 @@ export const useNotificationStore = defineStore('notifications', () => {
     notifications.value = notifications.value.filter(n => !n.read_at)
   }
 
-  return { notifications, unreadCount, fetchUnreadCount, fetchAll, markRead, markAllRead, clearRead }
+  return { notifications, unreadCount, loading, loadError, fetchUnreadCount, fetchAll, markRead, markAllRead, clearRead }
 })

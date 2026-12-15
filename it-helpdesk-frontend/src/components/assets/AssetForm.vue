@@ -1,5 +1,6 @@
 <template>
   <div class="bg-white rounded-card shadow-soft border border-gray-100 p-6 max-w-2xl">
+    <LoadError v-if="loadError" :reason="loadError" :title="t('feedback.options')" @retry="loadOptions" />
     <p v-if="successMsg" class="mb-4 px-3 py-2 rounded-lg bg-green-50 text-green-700 text-sm">{{ successMsg }}</p>
 
     <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
@@ -99,7 +100,7 @@
       </div>
     </div>
 
-    <p v-if="error" class="text-sm text-red-600 mt-3">{{ error }}</p>
+    <p v-if="error" role="alert" class="text-sm text-red-600 mt-3">{{ error }}</p>
 
     <div class="flex flex-wrap gap-3 mt-6">
       <button @click="$router.back()" class="px-4 py-2 border rounded-lg text-sm text-gray-700 hover:bg-gray-50">
@@ -120,6 +121,9 @@
 <script setup lang="ts">
 import { reactive, ref, computed, onMounted } from 'vue'
 import { useI18n } from 'vue-i18n'
+import { formError } from '@/utils/requestError'
+import { useLoad } from '@/composables/useLoad'
+import LoadError from '@/components/ui/LoadError.vue'
 import { useRouter } from 'vue-router'
 import { useAssetStore, type Asset } from '@/stores/assets'
 import { departmentApi, assetCategoryApi, assetLocationApi, assetManufacturerApi, assetApi } from '@/api'
@@ -148,7 +152,7 @@ const tagParts = computed(() => {
   return m ? { prefix: m[1], start: parseInt(m[2], 10), width: m[2].length } : null
 })
 const tagNeedsNumber = computed(() => isBulk.value && form.asset_tag !== '' && !tagParts.value)
-const submitBlocked = computed(() => tagNeedsNumber.value)
+const submitBlocked = computed(() => tagNeedsNumber.value || optionsLoading.value || !!loadError.value)
 
 const bulkPreview = computed(() => {
   if (!isBulk.value || !tagParts.value) return ''
@@ -264,27 +268,29 @@ async function submit(stay = false) {
         router.push(`/assets/${created.id}`)
       }
     }
-  } catch (e: any) {
-    error.value = e?.response?.status === 409
-      ? t('common.conflict')
-      : (e?.response?.data?.message || t('common.error'))
+  } catch (e) {
+    error.value = formError(e, t)
   } finally {
     saving.value = false
   }
 }
 
-onMounted(async () => {
-  if (!isEdit.value && !form.asset_tag) suggestNextTag()
-  const [deptRes, catRes, locRes, mfrRes] = await Promise.all([
+const { load: loadOptions, loadError, loading: optionsLoading } = useLoad(
+  () => Promise.all([
     departmentApi.list(), assetCategoryApi.list(), assetLocationApi.list(), assetManufacturerApi.list(),
-  ])
-  departments.value = deptRes.data
-  categories.value = catRes.data
-  locations.value = locRes.data
-  manufacturers.value = mfrRes.data
-  if (!form.category && categories.value.length) {
-    form.category = categories.value[0].name
-  }
+  ]),
+  ([deptRes, catRes, locRes, mfrRes]) => {
+    departments.value = deptRes.data
+    categories.value = catRes.data
+    locations.value = locRes.data
+    manufacturers.value = mfrRes.data
+    if (!form.category && categories.value.length) form.category = categories.value[0].name
+  },
+)
+
+onMounted(() => {
+  if (!isEdit.value && !form.asset_tag) suggestNextTag()
+  loadOptions()
 })
 </script>
 

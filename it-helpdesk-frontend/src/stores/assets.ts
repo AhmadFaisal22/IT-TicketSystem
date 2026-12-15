@@ -1,5 +1,6 @@
 import { defineStore } from 'pinia'
 import { ref } from 'vue'
+import { useLoad } from '@/composables/useLoad'
 import { assetApi } from '@/api'
 
 // Categories and locations are admin-managed lists fetched from the API
@@ -60,22 +61,16 @@ export const useAssetStore = defineStore('assets', () => {
   const assets = ref<Asset[]>([])
   const currentAsset = ref<Asset | null>(null)
   const pagination = ref({ current_page: 1, last_page: 1, total: 0 })
-  const loading = ref(false)
+  const { loading, loadError, load: fetchAssets } = useLoad(assetApi.list, ({ data }) => {
+    assets.value = data.data
+    pagination.value = { current_page: data.current_page, last_page: data.last_page, total: data.total }
+  })
 
-  async function fetchAssets(params?: object) {
-    loading.value = true
-    try {
-      const { data } = await assetApi.list(params)
-      assets.value = data.data
-      pagination.value = { current_page: data.current_page, last_page: data.last_page, total: data.total }
-    } finally {
-      loading.value = false
-    }
-  }
-
+  let detailVersion = 0
   async function fetchAsset(id: number) {
+    const version = ++detailVersion
     const { data } = await assetApi.get(id)
-    currentAsset.value = data
+    if (version === detailVersion) currentAsset.value = data
     return data as Asset
   }
 
@@ -103,7 +98,7 @@ export const useAssetStore = defineStore('assets', () => {
   }
 
   return {
-    assets, currentAsset, pagination, loading,
+    assets, currentAsset, pagination, loading, loadError,
     fetchAssets, fetchAsset, createAsset, updateAsset, assignAsset, changeStatus,
   }
 })

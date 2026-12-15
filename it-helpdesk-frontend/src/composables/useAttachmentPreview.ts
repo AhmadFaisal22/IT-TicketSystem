@@ -25,7 +25,7 @@ export function useAttachmentPreview(getCachedUrl?: (att: PreviewableAttachment)
         const url = await attachmentPreviewUrl(att.id)
         lightbox.value = { url, name: att.original_name, ownedUrl: true }
       } catch {
-        downloadAttachment(att)
+        return downloadAttachment(att)
       }
       return
     }
@@ -40,15 +40,16 @@ export function useAttachmentPreview(getCachedUrl?: (att: PreviewableAttachment)
           // Give the new tab time to load the blob before reclaiming it.
           setTimeout(() => URL.revokeObjectURL(url), 60_000)
         } else {
-          downloadAttachment(att)
+          URL.revokeObjectURL(url)
+          return downloadAttachment(att)
         }
       } catch {
         w?.close()
-        downloadAttachment(att)
+        return downloadAttachment(att)
       }
       return
     }
-    downloadAttachment(att)
+    return downloadAttachment(att)
   }
 
   function closeLightbox() {

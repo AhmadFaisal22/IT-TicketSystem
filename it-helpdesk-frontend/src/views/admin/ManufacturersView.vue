@@ -11,7 +11,8 @@
       </button>
     </div>
 
-    <div class="overflow-x-auto">
+    <LoadError v-if="loadError" :reason="loadError" @retry="load" />
+    <div v-else class="overflow-x-auto">
       <table class="w-full">
         <thead class="bg-gray-50 border-b">
           <tr>
@@ -130,8 +131,11 @@
 </template>
 
 <script setup lang="ts">
+import { useLoad } from '@/composables/useLoad'
+import LoadError from '@/components/ui/LoadError.vue'
 import { ref, reactive, onMounted } from 'vue'
 import { useI18n } from 'vue-i18n'
+import { formError } from '@/utils/requestError'
 import { assetManufacturerApi } from '@/api'
 
 type Manufacturer = {
@@ -154,10 +158,7 @@ const blank = () => ({
 })
 const form = reactive(blank())
 
-async function load() {
-  const { data } = await assetManufacturerApi.list()
-  items.value = data
-}
+const { load, loadError } = useLoad(() => assetManufacturerApi.list(), ({ data }) => { items.value = data })
 
 function openModal(m?: Manufacturer) {
   editing.value = m || null
@@ -181,15 +182,15 @@ async function save() {
     }
     showModal.value = false
     await load()
-  } catch (e: any) {
-    error.value = e?.response?.data?.message || t('common.error')
+  } catch (e) {
+    error.value = formError(e, t)
   } finally {
     saving.value = false
   }
 }
 
 async function deleteItem(m: Manufacturer) {
-  if (!confirm(`Delete "${m.name}"?`)) return
+  if (!confirm(t('common.deleteConfirm', { name: m.name }))) return
   await assetManufacturerApi.delete(m.id)
   await load()
 }

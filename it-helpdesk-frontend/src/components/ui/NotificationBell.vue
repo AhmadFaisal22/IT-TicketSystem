@@ -1,6 +1,6 @@
 <template>
   <div class="relative" ref="dropdownRef">
-    <button @click="toggle" class="relative p-2 text-gray-500 hover:text-gray-700 hover:bg-gray-100 rounded-lg transition">
+    <button @click="toggle" :aria-label="t('notifications.title')" class="relative p-2 text-gray-500 hover:text-gray-700 hover:bg-gray-100 rounded-lg transition">
       <svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
           d="M15 17h5l-1.405-1.405A2.032 2.032 0 0118 14.158V11a6.002 6.002 0 00-4-5.659V5a2 2 0 10-4 0v.341C7.67 6.165 6 8.388 6 11v3.159c0 .538-.214 1.055-.595 1.436L4 17h5m6 0v1a3 3 0 11-6 0v-1m6 0H9" />
@@ -14,18 +14,20 @@
     <div v-if="open"
       class="absolute right-0 dark:max-sm:-right-11 mt-2 w-80 dark:max-w-[calc(100vw-2rem)] bg-white rounded-xl shadow-lg border border-gray-200 overflow-hidden z-50">
       <div class="flex items-center justify-between dark:flex-wrap dark:gap-2 px-4 py-3 border-b">
-        <span class="font-semibold text-gray-800">Notifications</span>
+        <span class="font-semibold text-gray-800">{{ t('notifications.title') }}</span>
         <div class="flex items-center gap-3">
           <button v-if="notifStore.unreadCount > 0" @click="notifStore.markAllRead()"
-            class="text-xs text-red-600 hover:text-red-800">Mark all read</button>
+            class="text-xs text-red-600 hover:text-red-800">{{ t('notifications.markAll') }}</button>
           <button v-if="hasRead" @click="notifStore.clearRead()"
-            class="text-xs text-gray-500 hover:text-gray-700">Clear read</button>
+            class="text-xs text-gray-500 hover:text-gray-700">{{ t('notifications.clear') }}</button>
         </div>
       </div>
 
-      <div class="max-h-96 overflow-y-auto">
+      <LoadError v-if="notifStore.loadError" :reason="notifStore.loadError" @retry="notifStore.fetchAll()" />
+      <div v-else-if="notifStore.loading" class="p-8 text-center text-gray-500 text-sm">{{ t('common.loading') }}</div>
+      <div v-else class="max-h-96 overflow-y-auto">
         <div v-if="!notifStore.notifications.length" class="px-4 py-8 text-center text-gray-400 text-sm">
-          No notifications
+          {{ t('notifications.empty') }}
         </div>
         <button v-for="n in notifStore.notifications" :key="n.id"
           @click="handleClick(n)"
@@ -47,11 +49,14 @@
 
 <script setup lang="ts">
 import { ref, computed } from 'vue'
+import { useI18n } from 'vue-i18n'
+import LoadError from '@/components/ui/LoadError.vue'
 import { useRouter } from 'vue-router'
 import { useNotificationStore, type AppNotification } from '@/stores/notifications'
 import { onClickOutside } from '@vueuse/core'
 
 const notifStore = useNotificationStore()
+const { t } = useI18n()
 const router = useRouter()
 const open = ref(false)
 const dropdownRef = ref()

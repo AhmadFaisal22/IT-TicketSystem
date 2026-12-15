@@ -6,6 +6,7 @@
       {{ t('common.loading') }}
     </div>
 
+    <LoadError v-else-if="loadError" :reason="loadError" :title="t('feedback.ticket')" @retry="loadTicket" />
     <div v-else class="bg-white rounded-card shadow-soft border border-gray-100 p-4 sm:p-6">
       <h2 class="text-lg font-semibold text-gray-800 mb-1">{{ t('ticket.actions.edit') }}</h2>
       <p class="text-sm text-gray-400 font-mono mb-6">{{ ticketNumber }}</p>
@@ -60,10 +61,13 @@
 <script setup lang="ts">
 import { ref, reactive, onMounted } from 'vue'
 import { useI18n } from 'vue-i18n'
+import { formError } from '@/utils/requestError'
 import { useRoute, useRouter } from 'vue-router'
 import { ticketApi } from '@/api'
 import { useAuthStore } from '@/stores/auth'
 import CategoryPicker from '@/components/tickets/CategoryPicker.vue'
+import { useLoad } from '@/composables/useLoad'
+import LoadError from '@/components/ui/LoadError.vue'
 
 const { t } = useI18n()
 const route = useRoute()
@@ -71,7 +75,6 @@ const router = useRouter()
 const auth = useAuthStore()
 
 const ticketId = Number(route.params.id)
-const loadingTicket = ref(true)
 const loading = ref(false)
 const error = ref('')
 const ticketNumber = ref('')
@@ -85,27 +88,20 @@ const form = reactive({
   subcategory: ''
 })
 
-async function loadTicket() {
-  try {
-    const { data } = await ticketApi.get(ticketId)
-    const canEdit = auth.isItStaff || data.status === 'open'
-    if (!canEdit) {
-      router.replace(`/tickets/${ticketId}`)
-      return
-    }
-    ticketNumber.value = data.ticket_number
-    version.value = data.version
-    form.title = data.title
-    form.description = data.description
-    form.priority = data.priority
-    form.category = data.category ?? ''
-    form.subcategory = data.subcategory ?? ''
-  } catch {
-    error.value = t('common.error')
-  } finally {
-    loadingTicket.value = false
+const { loading: loadingTicket, loadError, load: loadTicket } = useLoad(() => ticketApi.get(ticketId), ({ data }) => {
+  const canEdit = auth.isItStaff || data.status === 'open'
+  if (!canEdit) {
+    router.replace(`/tickets/${ticketId}`)
+    return
   }
-}
+  ticketNumber.value = data.ticket_number
+  version.value = data.version
+  form.title = data.title
+  form.description = data.description
+  form.priority = data.priority
+  form.category = data.category ?? ''
+  form.subcategory = data.subcategory ?? ''
+})
 
 async function submit() {
   loading.value = true
@@ -120,10 +116,8 @@ async function submit() {
       subcategory: form.subcategory || null,
     })
     router.push(`/tickets/${ticketId}`)
-  } catch (e: any) {
-    error.value = e?.response?.status === 409
-      ? t('common.conflict')
-      : (e?.response?.data?.message || t('common.error'))
+  } catch (e) {
+    error.value = formError(e, t)
   } finally {
     loading.value = false
   }

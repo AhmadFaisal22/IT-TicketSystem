@@ -11,7 +11,8 @@
       </button>
     </div>
 
-    <table class="w-full">
+    <LoadError v-if="loadError" :reason="loadError" @retry="load" />
+    <table v-else class="w-full">
       <thead class="bg-gray-50 border-b">
         <tr>
           <th class="px-4 py-3 text-left text-xs font-semibold text-gray-500 uppercase">{{ t('admin.assetOptions.name') }}</th>
@@ -95,8 +96,11 @@
 </template>
 
 <script setup lang="ts">
+import { useLoad } from '@/composables/useLoad'
+import LoadError from '@/components/ui/LoadError.vue'
 import { ref, reactive, computed, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
+import { formError } from '@/utils/requestError'
 import { assetCategoryApi, assetLocationApi } from '@/api'
 
 type Option = { id: number; name: string; name_zh: string | null }
@@ -115,10 +119,7 @@ const saving = ref(false)
 const error = ref('')
 const form = reactive({ name: '', name_zh: '' })
 
-async function load() {
-  const { data } = await api.value.list()
-  items.value = data
-}
+const { load, loadError } = useLoad(() => api.value.list(), ({ data }) => { items.value = data })
 
 function openModal(item?: Option) {
   editing.value = item || null
@@ -139,15 +140,15 @@ async function save() {
     }
     showModal.value = false
     await load()
-  } catch (e: any) {
-    error.value = e?.response?.data?.message || t('common.error')
+  } catch (e) {
+    error.value = formError(e, t)
   } finally {
     saving.value = false
   }
 }
 
 async function deleteItem(item: Option) {
-  if (!confirm(`Delete "${item.name}"?`)) return
+  if (!confirm(t('common.deleteConfirm', { name: item.name }))) return
   await api.value.delete(item.id)
   await load()
 }

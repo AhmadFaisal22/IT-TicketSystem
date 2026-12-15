@@ -3,6 +3,7 @@
     <div class="bg-white rounded-card shadow-soft border border-gray-100 p-4 sm:p-6">
       <h2 class="text-lg font-semibold text-gray-800 mb-6">{{ t('ticket.actions.create') }}</h2>
 
+      <LoadError v-if="loadError" :reason="loadError" :title="t('feedback.options')" @retry="loadOptions" />
       <form @submit.prevent="submit" class="space-y-5">
 
         <div>
@@ -111,7 +112,7 @@
           </div>
         </div>
 
-        <div v-if="error" class="p-3 bg-red-50 border border-red-200 text-red-600 rounded-lg text-sm">
+        <div v-if="error" role="alert" class="p-3 bg-red-50 border border-red-200 text-red-600 rounded-lg text-sm">
           {{ error }}
         </div>
 
@@ -120,7 +121,7 @@
             class="px-4 py-2 border border-gray-300 rounded-lg text-sm text-gray-700 hover:bg-gray-50 transition text-center">
             {{ t('common.cancel') }}
           </router-link>
-          <button type="submit" :disabled="loading || inactiveDepartment"
+          <button type="submit" :disabled="loading || inactiveDepartment || optionsLoading || !!loadError"
             class="px-6 py-2 bg-red-600 text-white rounded-lg text-sm font-medium hover:bg-red-700 transition disabled:opacity-50">
             {{ loading ? t('common.loading') : t('ticket.actions.create') }}
           </button>
@@ -133,6 +134,9 @@
 <script setup lang="ts">
 import { ref, reactive, computed, onMounted } from 'vue'
 import { useI18n } from 'vue-i18n'
+import { formError } from '@/utils/requestError'
+import { useLoad } from '@/composables/useLoad'
+import LoadError from '@/components/ui/LoadError.vue'
 import { useRouter } from 'vue-router'
 import { useTicketStore } from '@/stores/tickets'
 import { useAuthStore } from '@/stores/auth'
@@ -215,19 +219,20 @@ async function submit() {
 
     await ticketStore.createTicket(fd)
     router.replace('/tickets')
-  } catch (e: any) {
-    error.value = e?.response?.data?.message || t('common.error')
+  } catch (e) {
+    error.value = formError(e, t)
   } finally {
     loading.value = false
   }
 }
 
-onMounted(async () => {
-  const { data } = await departmentApi.list()
-  departments.value = data
-  inactiveDepartment.value = departmentLocked.value && !departments.value.some(d => d.id === auth.user?.department_id)
-
-  const { data: staff } = await userApi.itStaff()
-  itStaff.value = staff
-})
+const { load: loadOptions, loadError, loading: optionsLoading } = useLoad(
+  () => Promise.all([departmentApi.list(), userApi.itStaff()]),
+  ([depts, staff]) => {
+    departments.value = depts.data
+    inactiveDepartment.value = departmentLocked.value && !departments.value.some(d => d.id === auth.user?.department_id)
+    itStaff.value = staff.data
+  },
+)
+onMounted(loadOptions)
 </script>

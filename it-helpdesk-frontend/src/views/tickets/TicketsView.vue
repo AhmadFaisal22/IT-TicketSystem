@@ -23,7 +23,8 @@
           </option>
         </select>
 
-        <select v-if="auth.isItStaff" v-model="filters.department_id" @change="onFilterChange" class="pw-input lg:w-auto">
+        <select v-if="auth.isItStaff" v-model="filters.department_id" :disabled="filtersLoading || !!filtersError"
+          @change="onFilterChange" class="pw-input lg:w-auto">
           <option value="">{{ t('common.all') }} {{ t('ticket.department') }}</option>
           <option v-for="d in departments" :key="d.id" :value="d.id">
             {{ locale === 'zh' ? d.name_zh : d.name }}
@@ -48,6 +49,8 @@
           {{ exporting ? t('common.loading') : t('ticket.exportBtn') }}
         </button>
       </div>
+      <LoadError v-if="filtersError && !ticketStore.loading && !ticketStore.loadError" compact
+        :reason="filtersError" :title="t('feedback.filters')" @retry="loadFilters" />
     </BaseCard>
 
     <!-- Tickets list -->
@@ -59,7 +62,9 @@
         {{ t('common.loading') }}
       </div>
 
-      <!-- Empty state -->
+      <LoadError v-else-if="ticketStore.loadError" :reason="ticketStore.loadError"
+        :title="t('feedback.tickets')" @retry="fetchData" />
+
       <div v-else-if="!ticketStore.tickets.length" class="p-12 text-center">
         <svg class="w-12 h-12 text-gray-300 mx-auto mb-3" fill="none" viewBox="0 0 24 24" stroke="currentColor">
           <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5"
@@ -186,7 +191,7 @@
       </template>
 
       <!-- Pagination -->
-      <div v-if="ticketStore.pagination.last_page > 1"
+      <div v-if="!ticketStore.loading && !ticketStore.loadError && ticketStore.pagination.last_page > 1"
         class="px-4 py-3 border-t border-gray-200 flex items-center justify-between text-sm text-gray-600">
         <span>{{ ticketStore.pagination.total }} total</span>
         <div class="flex gap-1 sm:gap-2 flex-wrap">
@@ -208,6 +213,8 @@ import { useRoute, useRouter } from 'vue-router'
 import { useI18n } from 'vue-i18n'
 import { useTicketStore } from '@/stores/tickets'
 import { useAuthStore } from '@/stores/auth'
+import { useLoad } from '@/composables/useLoad'
+import LoadError from '@/components/ui/LoadError.vue'
 import { departmentApi, ticketApi } from '@/api'
 import { useDebounceFn } from '@vueuse/core'
 import type { Ticket } from '@/stores/tickets'
@@ -222,6 +229,8 @@ const ticketStore = useTicketStore()
 const auth = useAuthStore()
 
 const departments = ref<any[]>([])
+const { load: loadFilters, loadError: filtersError, loading: filtersLoading } =
+  useLoad(departmentApi.list, ({ data }) => { departments.value = data })
 
 const statuses = ['open', 'in_progress', 'pending', 'resolved', 'closed']
 const priorities = ['critical', 'high', 'medium', 'low']
@@ -260,6 +269,7 @@ function syncQuery() {
 
 function fetchData() {
   syncQuery()
+  if (filtersError.value) loadFilters()
   ticketStore.fetchTickets({ ...filters, page: currentPage.value })
 }
 
@@ -295,8 +305,6 @@ async function onExport() {
     link.download = 'tickets.xlsx'
     link.click()
     URL.revokeObjectURL(url)
-  } catch (e: any) {
-    alert(e?.response?.data?.message || 'Export failed.')
   } finally {
     exporting.value = false
   }
@@ -313,13 +321,9 @@ function canEdit(ticket: Ticket): boolean {
 }
 
 async function handleDelete(ticket: Ticket) {
-  if (!confirm(`Delete ${ticket.ticket_number}? This cannot be undone.`)) return
-  try {
-    await ticketApi.delete(ticket.id)
-    fetchData()
-  } catch (e: any) {
-    alert(e?.response?.data?.message || 'Failed to delete ticket.')
-  }
+  if (!confirm(t('common.deleteConfirm', { name: ticket.ticket_number }))) return
+  await ticketApi.delete(ticket.id)
+  fetchData()
 }
 
 function formatDate(dt: string) {
@@ -333,9 +337,8 @@ function categoryLabel(id: string | null): string {
   return locale.value === 'zh' ? cat.short_zh : cat.short_en
 }
 
-onMounted(async () => {
+onMounted(() => {
   fetchData()
-  const { data } = await departmentApi.list()
-  departments.value = data
+  if (auth.isItStaff) loadFilters()
 })
 </script>

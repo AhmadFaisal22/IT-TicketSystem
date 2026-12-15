@@ -12,7 +12,8 @@
         </button>
       </div>
 
-      <div class="overflow-x-auto">
+      <LoadError v-if="loadError" :reason="loadError" @retry="load" />
+      <div v-else class="overflow-x-auto">
         <table class="w-full">
           <thead class="bg-gray-50 border-b">
             <tr>
@@ -111,8 +112,11 @@
 </template>
 
 <script setup lang="ts">
+import { useLoad } from '@/composables/useLoad'
+import LoadError from '@/components/ui/LoadError.vue'
 import { ref, reactive, onMounted } from 'vue'
 import { useI18n } from 'vue-i18n'
+import { formError } from '@/utils/requestError'
 import { departmentApi } from '@/api'
 
 const { t } = useI18n()
@@ -131,10 +135,7 @@ function clearErrors() {
   errors.description = ''
 }
 
-async function load() {
-  const { data } = await departmentApi.list()
-  departments.value = data
-}
+const { load, loadError } = useLoad(() => departmentApi.list(), ({ data }) => { departments.value = data })
 
 function openModal(dept?: any) {
   editing.value = dept || null
@@ -164,13 +165,13 @@ async function save() {
     await load()
   } catch (e: any) {
     // Map Laravel 422 validation errors back onto the fields.
-    const serverErrors = e?.response?.data?.errors
+    const serverErrors = e?.response?.status === 422 && e.response.data?.errors
     if (serverErrors) {
       errors.name = serverErrors.name?.[0] || ''
       errors.name_zh = serverErrors.name_zh?.[0] || ''
       errors.description = serverErrors.description?.[0] || ''
     } else {
-      errors.name = t('admin.departments.saveFailed')
+      errors.name = formError(e, t)
     }
   } finally {
     saving.value = false
@@ -178,7 +179,7 @@ async function save() {
 }
 
 async function deleteDept(dept: any) {
-  if (confirm(`Delete "${dept.name}"?`)) {
+  if (confirm(t('common.deleteConfirm', { name: dept.name }))) {
     await departmentApi.delete(dept.id)
     await load()
   }

@@ -13,6 +13,8 @@
       </div>
     </div>
 
+    <LoadError v-if="loadError" :reason="loadError" @retry="loadData" />
+    <template v-else>
     <!-- KPI Cards -->
     <div class="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4 mb-6">
       <StatCard variant="open" :icon="TicketIcon"
@@ -91,6 +93,7 @@
         <p v-if="stats && !stats.it_staff_load?.length" class="text-sm text-gray-400">{{ t('dashboard.noStaff') }}</p>
       </div>
     </BaseCard>
+    </template>
   </div>
 </template>
 
@@ -102,6 +105,8 @@ import { useI18n } from 'vue-i18n'
 import { useElementSize, usePreferredReducedMotion } from '@vueuse/core'
 import { TicketIcon, ClockIcon, ShieldCheckIcon, ExclamationTriangleIcon } from '@heroicons/vue/24/outline'
 import { dashboardApi } from '@/api'
+import { useLoad } from '@/composables/useLoad'
+import LoadError from '@/components/ui/LoadError.vue'
 import { useThemeStore } from '@/stores/theme'
 import TicketStatusChart from '@/components/dashboard/TicketStatusChart.vue'
 import StatCard from '@/components/ui/StatCard.vue'
@@ -124,14 +129,13 @@ interface DashboardStats {
 const stats = ref<DashboardStats | null>(null)
 const slaData = ref<{ overall_compliance: number, currently_at_risk: number } | null>(null)
 
-async function loadData() {
-  const [s, sla] = await Promise.all([
-    dashboardApi.stats(range.value),
-    dashboardApi.sla(range.value)
-  ])
-  stats.value = s.data
-  slaData.value = sla.data
-}
+const { load: loadData, loadError } = useLoad(
+  () => Promise.all([dashboardApi.stats(range.value), dashboardApi.sla(range.value)]),
+  ([s, sla]) => {
+    stats.value = s.data
+    slaData.value = sla.data
+  },
+)
 
 const theme = useThemeStore()
 const reducedMotion = usePreferredReducedMotion()

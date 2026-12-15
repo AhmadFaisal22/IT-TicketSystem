@@ -6,7 +6,9 @@
         <p class="mt-0.5 text-xs text-gray-500">{{ t('admin.resources.subtitle') }}</p>
       </div>
 
-      <div class="divide-y divide-gray-100">
+      <LoadError v-if="loadError" :reason="loadError" @retry="load" />
+      <div v-else-if="loading" class="p-8 text-center text-sm text-gray-500">{{ t('common.loading') }}</div>
+      <div v-else class="divide-y divide-gray-100">
         <div v-for="res in MANAGED_RESOURCES" :key="res.key" class="px-6 py-4">
           <div class="flex flex-wrap items-start justify-between gap-3">
             <div class="min-w-0">
@@ -69,6 +71,8 @@
 import { ref, onMounted } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { resourceFileApi } from '@/api'
+import { useLoad } from '@/composables/useLoad'
+import LoadError from '@/components/ui/LoadError.vue'
 import { MANAGED_RESOURCES } from '@/constants/resources'
 
 interface ResourceFileRow {
@@ -93,10 +97,7 @@ function fileOf(key: string): ResourceFileRow | undefined {
   return files.value.find(f => f.key === key)
 }
 
-async function load() {
-  const { data } = await resourceFileApi.list()
-  files.value = data
-}
+const { loading, loadError, load } = useLoad(resourceFileApi.list, ({ data }) => { files.value = data })
 
 function pickFile(key: string) {
   pendingKey.value = key

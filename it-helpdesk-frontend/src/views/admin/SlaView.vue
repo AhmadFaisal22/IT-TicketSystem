@@ -12,7 +12,8 @@
         </button>
       </div>
 
-      <div class="overflow-x-auto">
+      <LoadError v-if="loadError" :reason="loadError" @retry="load" />
+      <div v-else class="overflow-x-auto">
         <table class="w-full">
           <thead class="bg-gray-50 border-b">
             <tr>
@@ -149,6 +150,8 @@
 import { ref, reactive, onMounted } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { slaApi, departmentApi } from '@/api'
+import { useLoad } from '@/composables/useLoad'
+import LoadError from '@/components/ui/LoadError.vue'
 import StatusBadge from '@/components/ui/StatusBadge.vue'
 
 const { t, locale } = useI18n()
@@ -159,11 +162,13 @@ const saving = ref(false)
 const editing = ref<any>(null)
 const form = reactive({ department_id: '' as any, priority: 'medium', response_hours: 8, resolution_hours: 24 })
 
-async function load() {
-  const [{ data: p }, { data: d }] = await Promise.all([slaApi.list(), departmentApi.list()])
-  policies.value = p
-  departments.value = d
-}
+const { load, loadError } = useLoad(
+  () => Promise.all([slaApi.list(), departmentApi.list()]),
+  ([p, d]) => {
+    policies.value = p.data
+    departments.value = d.data
+  },
+)
 
 function openModal(policy?: any) {
   editing.value = policy || null
@@ -193,7 +198,7 @@ async function save() {
 }
 
 async function deletePolicy(policy: any) {
-  if (confirm('Delete this SLA policy?')) {
+  if (confirm(t('common.deleteSla'))) {
     await slaApi.delete(policy.id)
     await load()
   }
