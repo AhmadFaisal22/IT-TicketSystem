@@ -184,18 +184,28 @@ class TicketController extends Controller
 
                 $query->with(['user', 'attachments']);
             },
-            'histories' => function ($query) use ($request) {
-                if (!$request->user()->isItStaff()) {
-                    // Internal notes must not show up in the requester's timeline.
-                    $query->where(fn ($q) => $q->whereNull('field')->orWhere('field', '!=', 'internal'));
-                }
-
-                $query->with('user');
-            },
             'attachments',
         ];
 
-        return response()->json($ticket->load($relations));
+        $ticket->load($relations);
+        $this->loadHistory($ticket, $request->user());
+
+        return response()->json($ticket);
+    }
+
+    private function loadHistory(Ticket $ticket, User $viewer): void
+    {
+        $history = $ticket->histories()->with('user')->orderBy('created_at')->orderBy('id');
+        if (!$viewer->isItStaff()) {
+            // Internal notes must not show up in the requester's timeline.
+            $history->where(fn ($q) => $q->whereNull('field')->orWhere('field', '!=', 'internal'));
+        }
+
+        $entries = $history->get();
+        if ($viewer->isItStaff()) {
+            $entries->where('field', 'assigned_to')->makeVisible(TicketHistory::ASSIGNMENT_DETAILS);
+        }
+        $ticket->setRelation('histories', $entries);
     }
 
     public function update(Request $request, Ticket $ticket): JsonResponse
@@ -256,18 +266,51 @@ class TicketController extends Controller
 
         $data = $request->validate([
             'assigned_to' => ['bail', 'present', 'nullable', 'integer', new TicketAssignee],
+            'expected_assigned_to' => 'sometimes|nullable|integer',
+            'reason' => 'nullable|string|max:500',
         ]);
-        $ticket->update(['assigned_to' => $data['assigned_to']]);
 
-        if ($data['assigned_to']) {
-            $ticket->assignee->notify(new TicketAssigned($ticket));
-
-            if (!$ticket->first_response_at) {
-                $ticket->update(['first_response_at' => now()]);
+        $target = $data['assigned_to'] === null ? null : (int) $data['assigned_to'];
+        $ticket = DB::transaction(function () use ($ticket, $data, $target, $request) {
+            // Re-read under lock so concurrent transfers cannot record the same previous owner.
+            $current = Ticket::lockForUpdate()->findOrFail($ticket->id);
+            if (array_key_exists('expected_assigned_to', $data)) {
+                $expected = $data['expected_assigned_to'] === null ? null : (int) $data['expected_assigned_to'];
+                abort_if($current->assigned_to !== $expected, 409, 'The assignee has changed. Refresh the ticket.');
             }
+            if ($current->assigned_to === $target) {
+                return $current->load('assignee');
+            }
+
+            $previousId = $current->assigned_to;
+            $previousName = $current->assignee?->name;
+            $current->assigned_to = $target;
+            if ($target !== null && !$current->first_response_at) {
+                $current->first_response_at = now();
+            }
+            $current->save();
+            $current->load('assignee');
+            $current->histories()->create([
+                'user_id' => $request->user()->id,
+                'action' => 'assignee_changed',
+                'field' => 'assigned_to',
+                'old_assignee_id' => $previousId,
+                'new_assignee_id' => $target,
+                'old_value' => $previousName,
+                'new_value' => $current->assignee?->name,
+                'reason' => $data['reason'] ?? null,
+                'created_at' => now(),
+            ]);
+
+            return $current;
+        });
+
+        if ($ticket->wasChanged('assigned_to') && $ticket->assignee) {
+            $ticket->assignee->notify(new TicketAssigned($ticket));
         }
 
-        return response()->json($ticket->load('assignee'));
+        $this->loadHistory($ticket, $request->user());
+        return response()->json($ticket);
     }
 
     public function destroy(Ticket $ticket): JsonResponse
