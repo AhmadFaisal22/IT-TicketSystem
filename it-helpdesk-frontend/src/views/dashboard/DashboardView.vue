@@ -32,7 +32,7 @@
       <BaseCard>
         <h3 class="font-semibold text-gray-900 mb-4">{{ t('dashboard.trend') }}</h3>
         <div ref="trendContainer">
-          <apexchart v-if="trendSeries.length" type="area" height="220"
+          <ApexChart v-if="trendSeries.length" type="area" height="220"
             :options="trendOptions" :series="trendSeries" />
           <p v-else-if="stats" class="empty-chart">{{ t('ticket.noTickets') }}</p>
         </div>
@@ -53,7 +53,7 @@
           <h3 class="font-semibold text-gray-900">{{ t('dashboard.ticketsByPriority') }}</h3>
           <span class="text-xs text-gray-500">{{ t('dashboard.unresolved') }}</span>
         </div>
-        <apexchart v-if="prioritySeries.length" type="bar" height="200"
+        <ApexChart v-if="prioritySeries.length" type="bar" height="200"
           :options="priorityOptions" :series="prioritySeries" />
         <p v-else-if="stats" class="empty-chart">{{ t('dashboard.noActive') }}</p>
       </BaseCard>
@@ -96,6 +96,8 @@
 
 <script setup lang="ts">
 import { ref, computed, onMounted } from 'vue'
+import ApexChart from 'vue3-apexcharts'
+import type { ApexOptions } from 'apexcharts'
 import { useI18n } from 'vue-i18n'
 import { useElementSize, usePreferredReducedMotion } from '@vueuse/core'
 import { TicketIcon, ClockIcon, ShieldCheckIcon, ExclamationTriangleIcon } from '@heroicons/vue/24/outline'
@@ -159,7 +161,7 @@ const baseChart = computed(() => ({
   foreColor: palette.value.text,
   fontFamily: 'inherit',
 }))
-const baseTooltip = computed(() => ({ theme: theme.isDark ? 'dark' : 'light' }))
+const baseTooltip = computed<ApexOptions['tooltip']>(() => ({ theme: theme.isDark ? 'dark' : 'light' }))
 
 const gridStyle = computed(() => ({
   borderColor: palette.value.grid,
@@ -184,7 +186,7 @@ function countAxis(values: number[], headroom = 0) {
   return { min: 0, max: ticks * step, tickAmount: ticks, decimalsInFloat: 0 }
 }
 
-const trendOptions = computed(() => ({
+const trendOptions = computed<ApexOptions>(() => ({
   chart: baseChart.value,
   tooltip: {
     ...baseTooltip.value,
@@ -214,7 +216,7 @@ const prioritySeries = computed(() => {
   return data.some(Boolean) ? [{ name: t('dashboard.ticketCount'), data }] : []
 })
 
-const priorityOptions = computed(() => ({
+const priorityOptions = computed<ApexOptions>(() => ({
   chart: baseChart.value,
   tooltip: baseTooltip.value,
   xaxis: {

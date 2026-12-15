@@ -30,9 +30,13 @@ export default defineConfig(({ mode }) => {
         output: {
           codeSplitting: {
             groups: [
-              // The chart library ships a server-rendering copy that it only
-              // loads on demand; leave it out so browsers never download it.
-              { name: 'charts',      test: (id: string) => /node_modules[\/](vue3-)?apexcharts[\/]/.test(id) && !id.includes('apexcharts.ssr.') },
+              // Pulling Vue into the charts chunk would preload it on every
+              // page. Keep the dashboard dependency and its SSR build separate.
+              {
+                name: 'charts',
+                includeDependenciesRecursively: false,
+                test: (id: string) => /node_modules[\/](vue3-)?apexcharts[\/]/.test(id) && !id.includes('apexcharts.ssr.'),
+              },
               { name: 'vue-vendor',  test: /node_modules[\/](vue|vue-router|pinia|vue-i18n|@vue|@intlify)[\/]/ },
               { name: 'ui-vendor',   test: /node_modules[\/]@vueuse[\/]/ },
               { name: 'http-vendor', test: /node_modules[\/]axios[\/]/ },

@@ -33,6 +33,10 @@ async function contrast(element: Locator, surface: Locator, placeholder = false)
 }
 
 test('dark sign-in keeps small text legible and respects a saved light preference', async ({ page }) => {
+  const charts: string[] = []
+  page.on('request', req => {
+    if (/\/charts-[^/]+\.js$/.test(req.url())) charts.push(req.url())
+  })
   await page.route('**/api/**', route => route.fulfill({ json: route.request().url().endsWith('/providers') ? { microsoft: false } : [] }))
   await page.goto('/login')
   const card = page.locator('.pw-card')
@@ -40,6 +44,7 @@ test('dark sign-in keeps small text legible and respects a saved light preferenc
   const signIn = page.locator('button[type=submit]')
   const toggle = page.getByRole('button', { name: 'Toggle dark mode' })
   await expect(toggle).toHaveAttribute('aria-pressed', 'true')
+  expect(charts).toEqual([])
   await expect(card).toHaveCSS('background-color', panel)
   await expect(email).toHaveCSS('background-color', input)
   await expect(email).toHaveCSS('font-size', '16px')
